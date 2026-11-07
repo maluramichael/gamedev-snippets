@@ -15,6 +15,9 @@ Every demo is one folder. CMake finds it by its `demo.json`, there is no list to
 
 ## Look (same on every demo)
 
+The full description of the look (palette meaning, type, chrome, chips, sliders, panels, behavior) is in `docs/design.md`. Read it before
+you draw anything. The list below is the short version.
+
 * Canvas is **960x540**. Call `SDL_SetRenderLogicalPresentation(renderer, 960, 540, gd::kLogicalPresentation)` right
   after the renderer exists and `SDL_ConvertEventToRenderCoordinates(renderer, event)` at the top of `SDL_AppEvent`, so the
   demo scales with the page and the mouse maps correctly.
