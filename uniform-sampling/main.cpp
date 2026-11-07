@@ -313,9 +313,12 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
         const bool usable = enabled(app, c.action);
-        const gd::Color textColor = !usable ? gd::kMuted : on ? gd::kWhite : gd::kInk;
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, usable ? gd::kInk : gd::kMuted);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, textColor, gd::Hud::Style::Bold);
+        gd::ui::ChipState state{.on = on};
+        if (!usable) {
+            state.edge = gd::kMuted;
+            state.ink = gd::kMuted;
+        }
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, state);
     }
 }
 

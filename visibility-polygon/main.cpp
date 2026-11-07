@@ -346,10 +346,10 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
         const bool dim = c.action == Action::CycleCount && app.method != vis::Method::Uniform;
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
         labelFor(app, c.action, label, sizeof label);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, label,
-                     on ? gd::kWhite : (dim ? gd::kMuted : gd::kInk), gd::Hud::Style::Bold);
+        gd::ui::ChipState state{.on = on, .hot = false};
+        if (!on && dim) state.ink = gd::kMuted;
+        gd::ui::drawChip(r, app.hud, c.rect, label, state);
     }
 }
 

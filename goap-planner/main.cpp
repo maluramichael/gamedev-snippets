@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -548,9 +549,7 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         const bool on = chipOn(app, c.act);
         const bool problem = c.act == Act::Door || c.act == Act::Crates;
-        const std::string label = chipLabel(app, c.act);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? (problem ? gd::kOrange : gd::kTeal) : gd::kWhite, gd::kInk);
-        text(app, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, chipLabel(app, c.act), {.on = on, .fill = on && problem ? std::optional<gd::Color>(gd::kOrange) : std::nullopt});
     }
 }
 

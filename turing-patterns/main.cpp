@@ -355,9 +355,9 @@ void drawScene(App& app) {
 
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
-        const gd::Color fill = on ? (c.naive ? gd::kOrange : gd::kTeal) : gd::kWhite;
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::ChipState state{.on = on};
+        if (on && c.naive) state.fill = gd::kOrange;
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, state);
     }
 }
 

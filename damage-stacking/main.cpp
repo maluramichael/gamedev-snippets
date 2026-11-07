@@ -292,10 +292,8 @@ void drawScene(App& app) {
     app.hud.text(r, 40.0F, 432.0F, "click a line: move it   wheel: change %   1-6: move line", gd::kMuted);
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
-        const gd::Color onColor = c.action == Action::RuleBuckets ? gd::kTeal : gd::kOrange;
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? onColor : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, on ? gd::kWhite : gd::kInk,
-                     gd::Hud::Style::Bold);
+        const bool orange = on && c.action != Action::RuleBuckets;
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = on, .fill = orange ? std::optional<gd::Color>(gd::kOrange) : std::nullopt});
     }
     app.hud.text(r, 40.0F, 512.0F, "Increased: percentages are summed first.  More: each one multiplies.", gd::kMuted);
 }

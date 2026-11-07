@@ -444,9 +444,9 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         const bool on = chipActive(app, c.action);
         const char* label = chipLabel(app, c);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? chipFill(app, c.action) : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 3.0F, label, on ? gd::kWhite : gd::kInk,
-                     gd::Hud::Style::Bold);
+        gd::ui::ChipState state{.on = on, .hot = false};
+        if (on) state.fill = chipFill(app, c.action);
+        gd::ui::drawChip(r, app.hud, c.rect, label, state);
     }
 
     char hint[160];

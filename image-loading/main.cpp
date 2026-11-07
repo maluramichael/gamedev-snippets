@@ -571,10 +571,8 @@ void drawScene(App& app) {
     for (std::size_t i = 0; i < rowNames.size(); ++i) put(app, 20.0F, kChipRows[i] + 4.0F, rowNames[i], gd::kMuted);
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
-        const gd::Color fill = !on ? gd::kWhite : c.action == Action::Bug ? gd::kOrange : gd::kTeal;
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, gd::kInk);
-        const std::string text = label(app, c.action);
-        put(app, c.rect.x + (c.rect.w - app.hud.width(text, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, text, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        const bool orange = on && c.action == Action::Bug;
+        gd::ui::drawChip(r, app.hud, c.rect, label(app, c.action), {.on = on, .fill = orange ? std::optional<gd::Color>(gd::kOrange) : std::nullopt});
     }
 }
 

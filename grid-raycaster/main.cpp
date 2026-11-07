@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -365,9 +366,7 @@ void drawScene(App& app) {
 
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? (c.naive ? gd::kOrange : gd::kTeal) : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, on ? gd::kWhite : gd::kInk,
-                     gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = on, .fill = on && c.naive ? std::optional<gd::Color>(gd::kOrange) : std::nullopt});
     }
 }
 

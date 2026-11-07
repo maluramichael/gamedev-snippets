@@ -366,9 +366,9 @@ void drawScene(App& app) {
         const bool on = isOn(app, c.action);
         const bool usable = isUsable(app, c.action);
         const std::string text = label(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        const gd::Color ink = on ? gd::kWhite : (usable ? gd::kInk : gd::kMuted);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(text, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, text, ink, gd::Hud::Style::Bold);
+        gd::ui::ChipState state{.on = on};
+        if (!on && !usable) state.ink = gd::kMuted;
+        gd::ui::drawChip(r, app.hud, c.rect, text, state);
     }
 }
 

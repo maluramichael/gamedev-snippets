@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -493,9 +494,8 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         const bool ok = enabled(app, c.action);
         const bool on = active(app, c.action);
-        const gd::Color fill = !ok ? gd::kPaper : on ? (c.action == Action::Naive ? gd::kOrange : gd::kTeal) : gd::kWhite;
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, ok ? gd::kInk : gd::kMuted);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, !ok ? gd::kMuted : on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        const bool orange = ok && on && c.action == Action::Naive;
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = on, .enabled = ok, .fill = orange ? std::optional<gd::Color>(gd::kOrange) : std::nullopt});
     }
 }
 

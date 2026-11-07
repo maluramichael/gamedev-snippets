@@ -410,10 +410,13 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
         const bool naive = c.action == Action::PseudoInverse;
-        const gd::Color fill = on ? (naive ? gd::kOrange : gd::kTeal) : gd::kWhite;
-        const gd::Color ink = on ? gd::kWhite : (naive ? gd::kOrange : gd::kInk);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, naive && !on ? gd::kOrange : gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, ink, gd::Hud::Style::Bold);
+        gd::ui::ChipState state{.on = on};
+        if (naive && on) state.fill = gd::kOrange;
+        if (naive && !on) {
+            state.edge = gd::kOrange;
+            state.ink = gd::kOrange;
+        }
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, state);
     }
 }
 
