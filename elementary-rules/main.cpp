@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -197,13 +198,8 @@ void layoutChips(App& app) {
                                    {Action::Variants, "V Variants", 24.0F},
                                    {Action::Single, "S Single", 24.0F},
                                    {Action::Random, "R Random", 8.0F}}};
-    float x = 40.0F;
-    for (const Def& d : defs) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, kChipY, w, kChipH}});
-        x += w;
-    }
+    gd::ui::ChipRow row(40.0F, kChipY, kChipH);
+    for (const Def& d : defs) app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
     // Rule number stepping, next to the big number.
     app.chips.push_back({Action::Dec, "-1", SDL_FRect{562.0F, 90.0F, 34.0F, 24.0F}});
     app.chips.push_back({Action::Inc, "+1", SDL_FRect{602.0F, 90.0F, 34.0F, 24.0F}});
@@ -212,15 +208,10 @@ void layoutChips(App& app) {
 /// Card i (0 = leftmost) shows neighborhood 7 - i, so the order is 111 down to 000 like in every Wolfram table.
 SDL_FRect resultCell(int i) { return SDL_FRect{kCardX0 + kCardStep * static_cast<float>(i) + 15.0F, kCardY + 48.0F, 26.0F, 26.0F}; }
 
-bool inside(SDL_FPoint p, const SDL_FRect& r) { return SDL_PointInRectFloat(&p, &r); }
+using gd::ui::inside;
 
 void drawChip(App& app, const Chip& c) {
-    SDL_Renderer* r = app.renderer;
-    const bool on = active(app, c.action);
-    const bool hot = inside(app.mouse, c.rect);
-    gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : (hot ? gd::kTealSoft : gd::kWhite), gd::kInk);
-    const float ty = c.rect.y + (c.rect.h - app.hud.lineHeight(gd::Hud::Style::Bold)) / 2.0F;
-    app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, ty, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+    gd::ui::drawChip(app.renderer, app.hud, c.rect, c.label, {.on = active(app, c.action), .hot = inside(app.mouse, c.rect)});
 }
 
 void drawRuleCards(App& app) {

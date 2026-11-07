@@ -27,6 +27,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -127,17 +128,14 @@ void layoutChips(App& app) {
                                    {Action::Birds4000, "4 4000", 1, 8.0F},
                                    {Action::Predator, "P Mouse = predator", 2, 0.0F},
                                    {Action::Scatter, "R Scatter", 2, 8.0F}}};
-    float x = kChipX;
-    int row = 0;
+    gd::ui::ChipRow row(kChipX, kRowCenter[0] - kChipH / 2.0F, kChipH);
+    int current = 0;
     for (const Def& d : defs) {
-        if (d.row != row) {
-            row = d.row;
-            x = kChipX;
+        if (d.row != current) {
+            current = d.row;
+            row.newRow(kRowCenter[static_cast<std::size_t>(d.row)] - kChipH / 2.0F);
         }
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, kRowCenter[static_cast<std::size_t>(d.row)] - kChipH / 2.0F, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -357,8 +355,7 @@ void drawScene(App& app) {
     for (std::size_t i = 0; i < kSliders.size(); ++i) drawSlider(app, i);
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = on});
     }
 }
 
@@ -410,7 +407,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouse = p;
             app.mouseIn = true;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) apply(app, c.action);
+                if (gd::ui::inside(p, c.rect)) apply(app, c.action);
             }
             for (std::size_t i = 0; i < kSliders.size(); ++i) {
                 const SDL_FRect hit = sliderHit(i);

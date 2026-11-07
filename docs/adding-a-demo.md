@@ -35,6 +35,19 @@ Every demo is one folder. CMake finds it by its `demo.json`, there is no list to
 
   Colors: `kTeal kTealDark kTealSoft kOrange kInk kMuted kPaper kGrid kWhite`. Teal is the "good/correct" side, orange the
   "naive/problem" side. Text charset: ASCII plus ä ö ü Ä Ö Ü ß ° · × ± … § €. Anything else is skipped.
+* Chips (the clickable buttons) come from `common/ui.hpp`, do not copy a `drawChip` into the demo:
+
+  ```cpp
+  #include "ui.hpp"
+  gd::ui::ChipRow row(16.0F, 476.0F, 34.0F);                          // x, y, height of the first row
+  const SDL_FRect a = row.add(hud, "1 Hand-set rings");               // width = bold label + 24 px
+  const SDL_FRect b = row.gap(8.0F).add(hud, "2 Bid curves");         // gap before the next chip, newRow(y) for a second row
+  gd::ui::drawChip(r, hud, a, "1 Hand-set rings", {.on = isOn, .hot = gd::ui::inside(mouse, a)});
+  if (gd::ui::inside(p, a)) { ... }                                    // hit test on mouse down
+  ```
+
+  `.on` = selected (teal), `.hot` = mouse over (leave out if the demo has no hover), `.enabled = false` = greyed out.
+  The label is centered, so the height alone decides the look (28, 30, 32 or 34 px are in use). Tests: `common/ui_test.cpp`.
 * Interaction should be discoverable: clickable chips (see `delta-time/main.cpp`, `fixed-timestep/main.cpp`), keys as a bonus,
   the keys named on screen. The first frame must already show something interesting without input.
 * Text on screen is English. Keep it short, labels not sentences.
@@ -81,6 +94,12 @@ uv run python -m http.server <free port> -d build/web-<name>    # then http://lo
 Look at it with `playwright-cli -s=<name> ...` (screenshot the canvas: `screenshot canvas --filename <file>`; clicks with
 `run-code "async page => { await page.mouse.click(x, y); }"`), then read the screenshot. Check the browser console for errors.
 Save the thumb as `<name>/thumb.png`.
+
+## Refactors must not change the look
+
+`scripts/regress.sh` compares screenshots of the whole demo before and after (header of the script explains the setup:
+baseline = mirror of the live site, after = the preview build, both served from localhost). Run it for every demo you touched
+in a way that should not change a pixel. A report of `0 px anders` is a pass, anything else needs a look at `<name>.diff.png`.
 
 ## Root README gallery
 

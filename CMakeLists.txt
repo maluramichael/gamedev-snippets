@@ -18,6 +18,17 @@ FetchContent_Declare(SDL3
 FetchContent_MakeAvailable(SDL3)
 
 enable_testing()
+# Tests for the shared controls in common/ui.hpp (native only, runs on SDL's software renderer).
+if(NOT EMSCRIPTEN)
+    add_executable(ui-logic common/ui_test.cpp)
+    target_compile_features(ui-logic PRIVATE cxx_std_20)
+    target_compile_options(ui-logic PRIVATE -Wall -Wextra -Wpedantic)
+    target_link_libraries(ui-logic PRIVATE SDL3::SDL3)
+    target_include_directories(ui-logic PRIVATE "${PROJECT_SOURCE_DIR}/common")
+    add_test(NAME ui-logic COMMAND ui-logic)
+    set_tests_properties(ui-logic PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+endif()
+
 include(cmake/AddDemo.cmake)
 include(cmake/AddPythonDemo.cmake)
 
