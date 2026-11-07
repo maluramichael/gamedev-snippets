@@ -113,10 +113,12 @@ Code: `common/ui.hpp`. One component for buttons, toggles and mode switches.
 
 ### Slider
 
-Until `ui.hpp` has one, copy the look of `boids`:
+Code: `gd::ui::drawSlider(r, x, cy, w, t, {.held, .dimmed, .heldFill})` in `common/ui.hpp`, hit area `gd::ui::sliderHit`.
+The mapping from value to fraction `t` stays in the demo's `logic.hpp`.
 
 * Label `Bold` left, value `Regular` right of the track. Track 4 px high: `kGrid` fill, `kMuted` outline, teal fill up to the
-  value. Knob 14 x 24 white card, teal while dragged.
+  value. Knob 14 x 24 white card, teal while dragged (orange only where the slider steers the naive side, `.heldFill`).
+* Marks on the track (a default value, a threshold) are drawn after the slider and left out where the knob covers them.
 * Value snaps to a sensible step (0.1, 0.01, 1) and the shown decimals match the step. A slider that is irrelevant in the
   current mode is dimmed (`kMuted` label, no teal fill), not hidden.
 * The drag ends on mouse button up even outside the window and when the window loses focus.
@@ -152,7 +154,7 @@ Until `ui.hpp` has one, copy the look of `boids`:
 
 ## Known differences in old demos
 
-Not every demo follows this yet (they were built one at a time). Known: slider looks vary (`bid-rent-town` uses a solid ink
-bar), a few chips use a per-method fill color (`orbit-mechanics`), disabled chips have three different looks, a handful of
-labels are left-aligned. They are being moved onto `common/ui.hpp` step by step with `scripts/regress.sh` guarding that nothing
-else changes. Do not copy those variants into a new demo.
+Chips and sliders of nearly all demos come from `common/ui.hpp` and `common/ui_gl.hpp` (moved over 2026-11-07, checked with
+`scripts/regress.sh`). Left as they were on purpose: `hex-koordinaten` and `hex-wraparound` (text offset in half pixels),
+`input-buffer` (label 2 px lower), `rule-30-random` (left-aligned label, other disabled fill), `gamma-linear` (a scrub marker,
+not a slider). Do not copy those variants into a new demo.
