@@ -6,6 +6,10 @@
 // heading towards C and ends at P1. Orange is the easy way (shift the control points for the edges, step t evenly for
 // the car and the dots), teal is the way that holds up (offset along the normal, equal steps in distance). On the
 // arc both ways give the same road, which is the point. The geometry lives in logic.hpp and is covered by test.cpp.
+//
+// The racing line chip adds a second question: which line through the road is fastest? The road is cut into samples, a
+// small search moves a smooth line sideways across it, and every candidate is timed with corner speeds, braking and
+// acceleration. The shortest line (a taut string) is shown next to it, because it is not the fastest.
 
 #define SDL_MAIN_USE_CALLBACKS 1
 #include <SDL3/SDL.h>
@@ -36,6 +40,10 @@ constexpr double kCarSpeed = 200.0;   // px/s of the car that drives at a consta
 constexpr double kRest = 0.25;        // the cars wait this long at the end, as a fraction of the drive
 constexpr double kMinRateLength = 40.0;
 constexpr int kDots = 16;
+constexpr int kRaceSamples = 48;      // samples along the road for the racing line
+constexpr double kRunIn = 70.0;       // straight run-in and run-out added to the road, in px
+constexpr double kCarMargin = 10.0;    // the line keeps this far from the edge: a car is not a point
+constexpr double kRaceRest = 0.6;     // the cars wait this long at the end, in seconds
 constexpr int kDenseSegments = 256;   // reference polyline for measuring the width of an edge
 constexpr float kChipY = 476.0F;
 constexpr float kChipH = 34.0F;
@@ -48,7 +56,7 @@ constexpr gd::Color kGhost{107, 114, 128, 150};
 constexpr gd::Color kOrangeEdge{234, 88, 12, 235};
 
 enum class Curve { Bezier, Arc };
-enum class Action { Bezier, Arc, Seg0, Seg1, Seg2, Width, Reset };
+enum class Action { Bezier, Arc, Seg0, Seg1, Seg2, Width, Reset, Race };
 
 struct Chip {
     Action action;
@@ -110,6 +118,21 @@ struct App {
     Uint64 lastTicks = 0;
     long maxFrames = -1;
     long frames = 0;
+
+    // Racing line: rebuilt whenever the road changes, the search then runs one sweep per frame.
+    bool race = false;
+    bool raceReady = false;  // the road has samples (no arc fits: nothing to race on)
+    bool raceBuilt = false;
+    std::array<Vec2, 3> raceHandles{};
+    Curve raceCurve = Curve::Bezier;
+    int raceWidthIndex = 0;
+    cp::RaceParams raceParams;
+    cp::RoadSamples raceRoad;
+    std::size_t raceRunIn = 0;  // samples of straight at each end
+    cp::LineSolver solver;
+    std::vector<Vec2> centrePts, shortPts, fastPts;
+    cp::Profile centreProf, shortProf, fastProf;
+    double raceClock = 0.0;
 };
 
 std::array<Vec2, 3> defaultHandles() { return {{{110.0, 410.0}, {340.0, 80.0}, {560.0, 410.0}}}; }
@@ -124,13 +147,14 @@ void layoutChips(App& app) {
         const char* label;
         float gapBefore;
     };
-    const std::array<Def, 7> defs{{{Action::Bezier, "1 Bezier", 0.0F},
+    const std::array<Def, 8> defs{{{Action::Bezier, "1 Bezier", 0.0F},
                                    {Action::Arc, "2 Arc", 8.0F},
                                    {Action::Seg0, "3 N=4", 24.0F},
                                    {Action::Seg1, "4 N=8", 8.0F},
                                    {Action::Seg2, "5 N=32", 8.0F},
                                    {Action::Width, "W Width 120", 24.0F},
-                                   {Action::Reset, "R Reset", 8.0F}}};
+                                   {Action::Reset, "R Reset", 8.0F},
+                                   {Action::Race, "L Racing line", 24.0F}}};
     gd::ui::ChipRow row(40.0F, kChipY, kChipH);
     for (const Def& d : defs) app.chips.push_back({d.action, row.gap(d.gapBefore).add(app.hud, d.label)});
 }
@@ -144,6 +168,7 @@ std::string chipLabel(const App& app, Action a) {
         case Action::Seg2: return "5 N=" + std::to_string(kSegmentChoices[2]);
         case Action::Width: return widthLabel(app);
         case Action::Reset: return "R Reset";
+        case Action::Race: return "L Racing line";
     }
     return {};
 }
@@ -155,6 +180,7 @@ bool active(const App& app, Action a) {
         case Action::Seg0: return app.segmentIndex == 0;
         case Action::Seg1: return app.segmentIndex == 1;
         case Action::Seg2: return app.segmentIndex == 2;
+        case Action::Race: return app.race;
         case Action::Width:
         case Action::Reset: return false;
     }
@@ -169,6 +195,7 @@ void apply(App& app, Action a) {
         case Action::Seg1: app.segmentIndex = 1; break;
         case Action::Seg2: app.segmentIndex = 2; break;
         case Action::Width: app.widthIndex = (app.widthIndex + 1) % static_cast<int>(kWidths.size()); break;
+        case Action::Race: app.race = !app.race; break;
         case Action::Reset:
             app.handles = defaultHandles();
             app.progress = 0.3;
@@ -227,6 +254,57 @@ Scene buildScene(const App& app) {
     return s;
 }
 
+bool sameRoad(const App& app) {
+    if (!app.raceBuilt || app.raceCurve != app.curve || app.raceWidthIndex != app.widthIndex) return false;
+    for (std::size_t i = 0; i < 3; ++i) {
+        if (app.raceHandles[i].x != app.handles[i].x || app.raceHandles[i].y != app.handles[i].y) return false;
+    }
+    return true;
+}
+
+/// Cuts the road into samples and starts the search again. Called when a handle, the curve or the width changes.
+void rebuildRace(App& app, const Scene& s) {
+    app.raceBuilt = true;
+    app.raceHandles = app.handles;
+    app.raceCurve = app.curve;
+    app.raceWidthIndex = app.widthIndex;
+    app.raceClock = 0.0;
+    const cp::RoadSamples base = !s.ok ? cp::RoadSamples{} : s.curve == Curve::Bezier ? cp::roadSamples(s.bez, kRaceSamples) : cp::roadSamples(s.arc, kRaceSamples);
+    app.raceReady = s.ok && base.centre.size() >= 2;
+    if (!app.raceReady) return;
+    app.raceRoad = cp::withRunIn(base, kRunIn);
+    app.raceRunIn = (app.raceRoad.centre.size() - base.centre.size()) / 2;
+    const double usable = std::max(s.halfWidth - kCarMargin, 0.0);
+    app.solver.reset(app.raceRoad, usable, app.raceParams);
+    app.centrePts = cp::lineAt(app.raceRoad, std::vector<double>(app.raceRoad.centre.size(), 0.0));
+    app.centreProf = cp::driveProfile(app.centrePts, app.raceParams);
+    app.shortPts = cp::lineAt(app.raceRoad, cp::shortestOffsets(app.raceRoad, usable));
+    app.shortProf = cp::driveProfile(app.shortPts, app.raceParams);
+}
+
+/// One frame of the racing line: keep the samples current, move the search on by one sweep, run the clock.
+void updateRace(App& app, const Scene& s, double dt) {
+    if (!app.race) return;
+    if (!sameRoad(app)) rebuildRace(app, s);
+    if (!app.raceReady) return;
+    app.solver.step();
+    app.fastPts = cp::lineAt(app.raceRoad, app.solver.offsets());
+    app.fastProf = cp::driveProfile(app.fastPts, app.raceParams);
+    // The cars wait at the start until the search has settled, so they never jump between lines.
+    if (!app.solver.done()) {
+        app.raceClock = 0.0;
+        return;
+    }
+    const double slowest = std::max({app.centreProf.total, app.shortProf.total, app.fastProf.total});
+    app.raceClock = std::fmod(app.raceClock + dt, slowest + kRaceRest);
+}
+
+gd::Color speedColor(double f) {
+    f = std::clamp(f, 0.0, 1.0);
+    const auto mix = [f](Uint8 a, Uint8 b) { return static_cast<Uint8>(std::lround(a + (b - a) * f)); };
+    return {mix(gd::kOrange.r, gd::kTeal.r), mix(gd::kOrange.g, gd::kTeal.g), mix(gd::kOrange.b, gd::kTeal.b), 255};
+}
+
 void quad(SDL_Renderer* r, Vec2 a, Vec2 b, Vec2 c, Vec2 d, gd::Color color) {
     const SDL_FColor fc = gd::fcolor(color);
     const SDL_Vertex v[4] = {{fp(a), fc, {0, 0}}, {fp(b), fc, {0, 0}}, {fp(c), fc, {0, 0}}, {fp(d), fc, {0, 0}}};
@@ -270,10 +348,32 @@ void dot(SDL_Renderer* r, Vec2 p, gd::Color c) {
     gd::ring(r, static_cast<float>(p.x), static_cast<float>(p.y), 4.0F, gd::kInk, 16);
 }
 
+/// The straight lead-in and lead-out of the racing line: a faint road and dashed-looking grey edges.
+void drawRunIn(App& app, double halfWidth) {
+    const cp::RoadSamples& road = app.raceRoad;
+    const std::size_t n = road.centre.size();
+    const std::size_t k = app.raceRunIn;
+    if (k == 0 || n < 2 * k + 2) return;
+    const auto piece = [&](std::size_t from, std::size_t to) {
+        std::vector<Vec2> left;
+        std::vector<Vec2> right;
+        for (std::size_t i = from; i <= to; ++i) {
+            left.push_back(road.centre[i] + road.normal[i] * halfWidth);
+            right.push_back(road.centre[i] - road.normal[i] * halfWidth);
+        }
+        roadFill(app.renderer, left, right);
+        polyline(app.renderer, left, 1.5, kGhost);
+        polyline(app.renderer, right, 1.5, kGhost);
+    };
+    piece(0, k);
+    piece(n - 1 - k, n - 1);
+}
+
 void drawScene(App& app, const Scene& s) {
     SDL_Renderer* r = app.renderer;
     gd::backdrop(r, kWidth, kHeight);
-    app.hud.titleBar(r, kWidth, "[ CURVED PATHS ]", s.curve == Curve::Bezier ? "quadratic Bezier" : "circular arc");
+    const bool race = app.race && app.raceReady;
+    app.hud.titleBar(r, kWidth, "[ CURVED PATHS ]", race ? "fastest line vs centre line" : s.curve == Curve::Bezier ? "quadratic Bezier" : "circular arc");
 
     const bool bezier = s.curve == Curve::Bezier;
     const Vec2 p0 = app.handles[0];
@@ -286,7 +386,11 @@ void drawScene(App& app, const Scene& s) {
 
     // The road and the other curve for comparison.
     roadFill(r, s.tealLeft, s.tealRight);
-    polyline(r, s.ghost, 1.5, kGhost);
+    if (race) {
+        drawRunIn(app, s.halfWidth);
+    } else {
+        polyline(r, s.ghost, 1.5, kGhost);
+    }
     if (bezier) {
         gd::setColor(r, gd::Color{107, 114, 128, 140});
         SDL_RenderLine(r, static_cast<float>(p0.x), static_cast<float>(p0.y), static_cast<float>(c.x), static_cast<float>(c.y));
@@ -302,14 +406,35 @@ void drawScene(App& app, const Scene& s) {
     }
 
     // Edges: orange is the control-point offset, teal the exact one.
-    polyline(r, s.naiveLeft, 2.5, kOrangeEdge);
-    polyline(r, s.naiveRight, 2.5, kOrangeEdge);
-    polyline(r, s.tealLeft, 3.0, gd::kTeal);
-    polyline(r, s.tealRight, 3.0, gd::kTeal);
-    polyline(r, s.centre, 1.5, kInkSoft);
+    if (!race) {
+        polyline(r, s.naiveLeft, 2.5, kOrangeEdge);
+        polyline(r, s.naiveRight, 2.5, kOrangeEdge);
+    }
+    polyline(r, s.tealLeft, race ? 2.0 : 3.0, gd::kTeal);
+    polyline(r, s.tealRight, race ? 2.0 : 3.0, gd::kTeal);
+
+    if (race) {
+        // The three lines: centre (what a path follower does), the taut string, and the fastest one colored by speed.
+        polyline(r, app.centrePts, 1.5, kInkSoft);
+        polyline(r, app.shortPts, 2.0, kGhost);
+        double lo = 1e9;
+        double hi = -1e9;
+        for (const double v : app.fastProf.speed) {
+            lo = std::min(lo, v);
+            hi = std::max(hi, v);
+        }
+        for (std::size_t i = 0; i + 1 < app.fastPts.size() && i + 1 < app.fastProf.speed.size(); ++i) {
+            const double v = 0.5 * (app.fastProf.speed[i] + app.fastProf.speed[i + 1]);
+            stroke(r, app.fastPts[i], app.fastPts[i + 1], 4.0, speedColor(hi - lo > 1.0 ? (v - lo) / (hi - lo) : 1.0));
+        }
+        drawCar(r, {cp::pointAtTime(app.centrePts, app.centreProf, app.raceClock), cp::directionAtTime(app.centrePts, app.centreProf, app.raceClock)}, gd::kOrange);
+        drawCar(r, {cp::pointAtTime(app.fastPts, app.fastProf, app.raceClock), cp::directionAtTime(app.fastPts, app.fastProf, app.raceClock)}, gd::kTeal);
+    } else {
+        polyline(r, s.centre, 1.5, kInkSoft);
+    }
 
     // Dots: orange at equal steps of the parameter in the left lane, teal at equal steps of distance in the right lane.
-    if (s.ok) {
+    if (s.ok && !race) {
         const double lane = s.halfWidth / 2.0;
         for (int i = 0; i <= kDots; ++i) {
             const double p = static_cast<double>(i) / kDots;
@@ -332,7 +457,21 @@ void drawScene(App& app, const Scene& s) {
         app.hud.text(r, kX, y, text, color, style);
         y += 22.0F;
     };
-    if (bezier) {
+    if (race) {
+        const double base = app.centreProf.total;
+        const auto gain = [base](double time) { return base > cp::kEps ? (time - base) / base * 100.0 : 0.0; };
+        row("RACING LINE  lap time", gd::kInk, gd::Hud::Style::Bold);
+        row("same car, same road", gd::kMuted);
+        SDL_snprintf(line, sizeof line, "%-9s %5.2f s", "centre", base);
+        row(line, gd::kOrange, gd::Hud::Style::Bold);
+        SDL_snprintf(line, sizeof line, "%-9s %5.2f s %+5.1f%%", "shortest", app.shortProf.total, gain(app.shortProf.total));
+        row(line, gd::kMuted, gd::Hud::Style::Bold);
+        SDL_snprintf(line, sizeof line, "%-9s %5.2f s %+5.1f%%", "fastest", app.fastProf.total, gain(app.fastProf.total));
+        row(line, gd::kTealDark, gd::Hud::Style::Bold);
+        row(app.solver.done() ? "line settled" : "searching ...", gd::kMuted);
+        SDL_snprintf(line, sizeof line, "top %.0f px/s, grip %.0f", app.raceParams.vMax, app.raceParams.aLat);
+        row(line, gd::kMuted);
+    } else if (bezier) {
         SDL_snprintf(line, sizeof line, "BEZIER  length %.0f px", s.length);
         row(line, gd::kInk, gd::Hud::Style::Bold);
         SDL_snprintf(line, sizeof line, "N=%d segments: %+.1f%%", s.segments, std::fabs(s.lengthErrPct) < 0.05 ? 0.0 : s.lengthErrPct);
@@ -356,7 +495,7 @@ void drawScene(App& app, const Scene& s) {
         row("no arc: P1 is behind P0", gd::kOrange, gd::Hud::Style::Bold);
         y += 66.0F;
     }
-    if (s.ok) {
+    if (s.ok && !race) {
         if (s.speedMax - s.speedMin < 0.5) {
             SDL_snprintf(line, sizeof line, "t-step car %.0f px/s", s.speedMin);
         } else {
@@ -381,7 +520,10 @@ void drawScene(App& app, const Scene& s) {
         app.hud.text(r, static_cast<float>(h.x) + lx, static_cast<float>(h.y) + ly, names[static_cast<std::size_t>(i)], gd::kInk, gd::Hud::Style::Bold);
     }
 
-    app.hud.text(r, 40.0F, 446.0F, "drag P0, C, P1    N = segments for Bezier length and normal edge", gd::kMuted);
+    app.hud.text(r, 40.0F, 446.0F,
+                 race ? "drag P0, C, P1    teal line = fastest, grey = shortest, line color = speed"
+                      : "drag P0, C, P1    N = segments for Bezier length and normal edge",
+                 gd::kMuted);
 
     for (const Chip& chip : app.chips) {
         const bool on = active(app, chip.action);
@@ -460,6 +602,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                 case SDLK_5: apply(app, Action::Seg2); break;
                 case SDLK_W: apply(app, Action::Width); break;
                 case SDLK_R: apply(app, Action::Reset); break;
+                case SDLK_L: apply(app, Action::Race); break;
                 default: break;
             }
             break;
@@ -481,6 +624,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
         // kMinRateLength drive at the rate of that length, so a tiny road does not flicker.
         app.progress = std::fmod(app.progress + kCarSpeed * dt / std::max(scene.length, kMinRateLength), 1.0 + kRest);
     }
+    updateRace(app, scene, dt);
     drawScene(app, scene);
     SDL_RenderPresent(app.renderer);
     ++app.frames;

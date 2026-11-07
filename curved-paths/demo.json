@@ -4,8 +4,8 @@
     "en": "Curves: Bezier and Arcs"
   },
   "hint": {
-    "de": "P0, C und P1 ziehen. Orange Kante, orange Punkte und Auto: der naive Weg. Teal: Offset an der Normalen und gleiche Abstände auf der Strecke.",
-    "en": "Drag P0, C and P1. Orange edge, dots and car: the naive way. Teal: offset along the normal and equal steps in distance."
+    "de": "P0, C und P1 ziehen. Orange Kante, orange Punkte und Auto: der naive Weg. Teal: Offset an der Normalen und gleiche Abstände auf der Strecke. Racing line (L): schnellste Linie durch die Straße, daneben die kürzeste. In engen Kurven sind sie nicht dasselbe.",
+    "en": "Drag P0, C and P1. Orange edge, dots and car: the naive way. Teal: offset along the normal and equal steps in distance. Racing line (L): the fastest line through the road, the shortest next to it. In tight turns they differ."
   },
   "post": {
     "de": "kurven-bezier-und-kreisboegen",

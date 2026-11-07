@@ -333,6 +333,293 @@ void polylinesHaveTheRequestedCount() {
     assert(arcPolyline(offsetArc(makeArc({0, 0}, {1, 0}, {1, 1}), 2.0), 10).empty());  // collapsed
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------
+// Racing line.
+
+// A quarter circle of radius 100 around the origin, driven counter-clockwise from (100,0) to (0,100), as road samples.
+RoadSamples quarterCircle(int n) {
+    RoadSamples s;
+    for (int i = 0; i <= n; ++i) {
+        const double a = (kPi / 2.0) * i / n;
+        s.centre.push_back({100.0 * std::cos(a), 100.0 * std::sin(a)});
+        s.normal.push_back({-std::cos(a), -std::sin(a)});  // left of a counter-clockwise drive points to the middle of the circle
+    }
+    return s;
+}
+
+RoadSamples straightRoad(int n, double len) {
+    RoadSamples s;
+    for (int i = 0; i <= n; ++i) {
+        s.centre.push_back({len * i / n, 0.0});
+        s.normal.push_back({0.0, 1.0});
+    }
+    return s;
+}
+
+void curvatureOfThreePoints() {
+    // Three points on a circle of radius 5 give curvature 1/5, a straight line gives 0, repeated points do not blow up.
+    assert(near(mengerCurvature({5, 0}, {0, 5}, {-5, 0}), 0.2, 1e-9));
+    assert(near(mengerCurvature({0, 0}, {1, 0}, {2, 0}), 0.0));
+    assert(near(mengerCurvature({1, 1}, {1, 1}, {1, 1}), 0.0));
+    assert(near(mengerCurvature({0, 0}, {1, 0}, {1, 0}), 0.0));
+}
+
+void straightRoadDrivesAtTopSpeed() {
+    const RaceParams p;
+    const RoadSamples road = straightRoad(40, 400.0);
+    const Profile prof = driveProfile(lineAt(road, std::vector<double>(41, 0.0)), p);
+    assert(near(prof.length, 400.0, 1e-9));
+    assert(near(prof.total, 400.0 / p.vMax, 1e-9));
+    for (double v : prof.speed) assert(near(v, p.vMax, 1e-9));
+    assert(prof.speed.size() == 41 && prof.time.size() == 41);
+    assert(near(prof.time.front(), 0.0) && near(prof.time.back(), prof.total));
+}
+
+void profileRespectsTheLimits() {
+    RaceParams p;
+    const RoadSamples road = quarterCircle(48);
+    const Profile prof = driveProfile(lineAt(road, std::vector<double>(49, 0.0)), p);
+    // Radius 100: the corner limit is sqrt(aLat * r) = sqrt(500 * 100) = 223.6 px/s, below vMax, so the whole arc is limited.
+    for (double v : prof.speed) {
+        assert(v <= p.vMax + 1e-9);
+        assert(v > 0.0);
+    }
+    const double corner = std::sqrt(p.aLat * 100.0);
+    for (std::size_t i = 1; i + 1 < prof.speed.size(); ++i) assert(prof.speed[i] <= corner + 1e-6);
+    // Acceleration and braking limits hold between neighbours: v1^2 - v0^2 <= 2 a ds.
+    const std::vector<Vec2> pts = lineAt(road, std::vector<double>(49, 0.0));
+    for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
+        const double ds = length(pts[i + 1] - pts[i]);
+        assert(prof.speed[i + 1] * prof.speed[i + 1] - prof.speed[i] * prof.speed[i] <= 2.0 * p.aAccel * ds + 1e-6);
+        assert(prof.speed[i] * prof.speed[i] - prof.speed[i + 1] * prof.speed[i + 1] <= 2.0 * p.aBrake * ds + 1e-6);
+    }
+    // Cumulative time grows strictly.
+    for (std::size_t i = 0; i + 1 < prof.time.size(); ++i) assert(prof.time[i + 1] > prof.time[i]);
+}
+
+void profileOfDegenerateInput() {
+    const RaceParams p;
+    assert(near(driveProfile({}, p).total, 0.0));
+    assert(near(driveProfile({{1, 1}}, p).total, 0.0));
+    const Profile two = driveProfile({{0, 0}, {10, 0}}, p);
+    assert(near(two.total, 10.0 / p.vMax, 1e-9));
+    const Profile same = driveProfile({{3, 3}, {3, 3}, {3, 3}}, p);  // standing still never divides by zero
+    assert(std::isfinite(same.total) && near(same.total, 0.0));
+}
+
+void zeroWidthMeansNoChoice() {
+    const RaceParams p;
+    const RoadSamples road = quarterCircle(32);
+    for (double d : shortestOffsets(road, 0.0)) assert(near(d, 0.0));
+    for (double d : fastestOffsets(road, 0.0, p)) assert(near(d, 0.0));
+}
+
+void offsetsStayOnTheRoad() {
+    const RaceParams p;
+    const RoadSamples road = quarterCircle(32);
+    for (double w : {5.0, 20.0, 60.0}) {
+        for (const std::vector<double>& offs : {shortestOffsets(road, w), fastestOffsets(road, w, p)}) {
+            assert(offs.size() == road.centre.size());
+            for (double d : offs) assert(std::fabs(d) <= w + 1e-9);
+        }
+    }
+}
+
+void shortestPathCutsTheCorner() {
+    const RoadSamples road = quarterCircle(48);
+    const std::vector<double> d = shortestOffsets(road, 20.0);
+    const double centreLen = driveProfile(lineAt(road, std::vector<double>(49, 0.0)), RaceParams{}).length;
+    const double shortLen = driveProfile(lineAt(road, d), RaceParams{}).length;
+    assert(shortLen < centreLen - 1.0);
+    // It leans on the inside (towards the circle's middle, the left normal) in the middle of the turn.
+    assert(d[24] > 5.0);
+    // On a straight road nothing can be shortened.
+    const RoadSamples line = straightRoad(20, 100.0);
+    for (double v : shortestOffsets(line, 10.0)) assert(near(v, 0.0, 1e-6));
+}
+
+void fastestLineBeatsTheCentreLine() {
+    const RaceParams p;
+    const RoadSamples road = quarterCircle(48);
+    const double centre = driveProfile(lineAt(road, std::vector<double>(49, 0.0)), p).total;
+    const double shortest = driveProfile(lineAt(road, shortestOffsets(road, 20.0)), p).total;
+    const std::vector<double> d = fastestOffsets(road, 20.0, p);
+    const double fastest = driveProfile(lineAt(road, d), p).total;
+    assert(fastest < centre - 0.005);
+    assert(fastest <= shortest + 1e-9);  // never worse than the shortest path or the centre line
+    assert(fastest <= centre + 1e-9);
+    // A wider road never makes the best time worse (small tolerance: the search is a heuristic).
+    const double wide = driveProfile(lineAt(road, fastestOffsets(road, 40.0, p)), p).total;
+    assert(wide <= fastest + 0.01);
+}
+
+// A half circle of radius 40 between two straights: a hairpin. Tight enough that the corner speed, not the top speed, rules.
+RoadSamples hairpin() {
+    RoadSamples s;
+    const int n = 40;
+    for (int i = 0; i <= n; ++i) {
+        const double a = kPi * i / n;
+        s.centre.push_back({40.0 * std::sin(a), 40.0 - 40.0 * std::cos(a)});
+        s.normal.push_back({-std::sin(a), std::cos(a)});
+    }
+    return withRunIn(s, 120.0);
+}
+
+void shortestIsNotAlwaysFastest() {
+    const RaceParams p;
+    const RoadSamples road = hairpin();
+    const std::size_t n = road.centre.size();
+    const double centre = driveProfile(lineAt(road, std::vector<double>(n, 0.0)), p).total;
+    const double shortest = driveProfile(lineAt(road, shortestOffsets(road, 25.0)), p).total;
+    const std::vector<double> d = fastestOffsets(road, 25.0, p);
+    const double fastest = driveProfile(lineAt(road, d), p).total;
+    // The taut string cuts so close to the apex that the radius, and with it the corner speed, drops: it is shorter, not faster.
+    assert(shortest > fastest + 0.05);
+    assert(fastest < centre - 0.02);
+    assert(fastest <= shortest);
+    // And the fast line is not just a constant offset: it moves across the road.
+    double lo = 1e9, hi = -1e9;
+    for (double v : d) {
+        lo = std::min(lo, v);
+        hi = std::max(hi, v);
+    }
+    assert(hi - lo > 5.0);
+}
+
+void offsetsFromKnotsAreSmoothAndClamped() {
+    const std::vector<double> flat(5, 7.0);
+    for (double v : offsetsFromKnots(flat, 30, 10.0)) assert(near(v, 7.0, 1e-12));
+    for (double v : offsetsFromKnots(flat, 30, 4.0)) assert(near(v, 4.0, 1e-12));  // clamped to the width
+    for (double v : offsetsFromKnots(flat, 30, 0.0)) assert(near(v, 0.0, 1e-12));
+    const std::vector<double> ramp{-2.0, 0.0, 2.0};
+    const std::vector<double> d = offsetsFromKnots(ramp, 21, 10.0);
+    assert(d.size() == 21);
+    assert(near(d.front(), -2.0, 1e-12) && near(d.back(), 2.0, 1e-12));  // the end knots are hit exactly
+    assert(near(d[10], 0.0, 1e-12));                                      // so is the middle one
+    for (std::size_t i = 0; i + 1 < d.size(); ++i) assert(d[i + 1] >= d[i] - 1e-12);  // a ramp stays a ramp, no overshoot
+    assert(offsetsFromKnots({}, 5, 3.0).size() == 5);
+    assert(offsetsFromKnots(flat, 0, 3.0).empty());
+    assert(near(offsetsFromKnots({3.0}, 1, 5.0)[0], 3.0));
+}
+
+void solverNeverGetsSlower() {
+    const RaceParams p;
+    const RoadSamples road = hairpin();
+    LineSolver solver;
+    solver.reset(road, 25.0, p);
+    double last = solver.time();
+    assert(!solver.done());
+    int steps = 0;
+    while (!solver.done()) {
+        solver.step();
+        assert(solver.time() <= last + 1e-12);
+        last = solver.time();
+        assert(++steps <= 1000);
+    }
+    assert(steps == LineSolver::kSweeps);
+    assert(near(solver.time(), driveProfile(lineAt(road, solver.offsets()), p).total, 1e-9));  // the stored time is the real one
+    const double before = solver.time();
+    solver.step();  // a finished solver stays put
+    assert(near(solver.time(), before) && solver.done());
+}
+
+void solverDegenerateInput() {
+    const RaceParams p;
+    LineSolver none;
+    none.reset(RoadSamples{}, 10.0, p);
+    assert(none.done() && none.offsets().empty());
+    LineSolver narrow;
+    narrow.reset(quarterCircle(20), 0.0, p);
+    assert(narrow.done());
+    for (double v : narrow.offsets()) assert(near(v, 0.0));
+    LineSolver tiny;
+    tiny.reset(straightRoad(1, 10.0), 5.0, p);  // two samples
+    assert(tiny.done() && tiny.offsets().size() == 2);
+}
+
+void fastestLineBeatsEverySimpleLine() {
+    const RaceParams p;
+    const RoadSamples road = quarterCircle(40);
+    const std::size_t n = road.centre.size();
+    const double w = 20.0;
+    const double fastest = driveProfile(lineAt(road, fastestOffsets(road, w, p)), p).total;
+    for (double side : {0.0, 1.0, -1.0}) {
+        const double t = driveProfile(lineAt(road, std::vector<double>(n, side * w)), p).total;
+        assert(fastest <= t + 1e-9);
+    }
+    assert(fastest <= driveProfile(lineAt(road, shortestOffsets(road, w)), p).total + 1e-9);
+}
+
+void runInAddsStraightsAtBothEnds() {
+    const RoadSamples base = quarterCircle(10);
+    const RoadSamples padded = withRunIn(base, 50.0);
+    const double spacing = length(base.centre[1] - base.centre[0]);
+    const std::size_t k = static_cast<std::size_t>(std::lround(50.0 / spacing));
+    assert(padded.centre.size() == base.centre.size() + 2 * k);
+    assert(padded.normal.size() == padded.centre.size());
+    // The original samples sit in the middle, unchanged.
+    assert(nearV(padded.centre[k], base.centre.front()) && nearV(padded.centre[k + 10], base.centre.back()));
+    // The run-in continues backwards along the start tangent, the run-out forwards along the end tangent.
+    assert(nearV(padded.centre.front(), base.centre.front() - normalizedOr(base.centre[1] - base.centre[0], {1, 0}) * (spacing * static_cast<double>(k)), 1e-9));
+    const Vec2 tout = normalizedOr(base.centre[10] - base.centre[9], {1, 0});
+    assert(nearV(padded.centre.back(), base.centre.back() + tout * (spacing * static_cast<double>(k)), 1e-9));
+    // Normals on the straights are the end normals.
+    assert(nearV(padded.normal.front(), base.normal.front()) && nearV(padded.normal.back(), base.normal.back()));
+    // Nothing to pad: the road comes back as it was.
+    assert(withRunIn(base, 0.0).centre.size() == base.centre.size());
+    assert(withRunIn(RoadSamples{}, 50.0).centre.empty());
+}
+
+void fastestLineOnAStraightStaysPut() {
+    const RaceParams p;
+    const RoadSamples road = straightRoad(24, 300.0);
+    const std::vector<double> d = fastestOffsets(road, 15.0, p);
+    const Profile prof = driveProfile(lineAt(road, d), p);
+    assert(near(prof.total, 300.0 / p.vMax, 1e-6));
+}
+
+void carPositionAtTime() {
+    const RaceParams p;
+    const std::vector<Vec2> pts = lineAt(straightRoad(10, 100.0), std::vector<double>(11, 0.0));
+    const Profile prof = driveProfile(pts, p);
+    assert(nearV(pointAtTime(pts, prof, 0.0), {0, 0}, 1e-9));
+    assert(nearV(pointAtTime(pts, prof, prof.total / 2.0), {50, 0}, 1e-6));
+    assert(nearV(pointAtTime(pts, prof, prof.total), {100, 0}, 1e-9));
+    assert(nearV(pointAtTime(pts, prof, prof.total * 5.0), {100, 0}, 1e-9));  // waits at the end
+    assert(nearV(pointAtTime(pts, prof, -1.0), {0, 0}, 1e-9));
+    assert(nearV(directionAtTime(pts, prof, 0.3), {1, 0}, 1e-9));
+    assert(finite(pointAtTime({}, Profile{}, 1.0)));
+}
+
+void roadSamplesFromTheCurves() {
+    const Arc arc = makeArc({0, 0}, {1, 0}, {1, 1});
+    const RoadSamples a = roadSamples(arc, 20);
+    assert(a.centre.size() == 21 && a.normal.size() == 21);
+    assert(nearV(a.centre.front(), {0, 0}, 1e-9) && nearV(a.centre.back(), {1, 1}, 1e-9));
+    assert(nearV(a.normal.front(), {0, 1}, 1e-9));  // left of heading east
+    const RoadSamples b = roadSamples(kParabola, 20);
+    assert(b.centre.size() == 21);
+    assert(nearV(b.centre.front(), {0, 0}) && nearV(b.centre.back(), {4, 0}));
+    // Equal spacing in distance: all neighbour gaps are about equal even though the Bezier parameter is not uniform.
+    double lo = 1e9, hi = 0.0;
+    for (std::size_t i = 0; i + 1 < b.centre.size(); ++i) {
+        const double g = length(b.centre[i + 1] - b.centre[i]);
+        lo = std::min(lo, g);
+        hi = std::max(hi, g);
+    }
+    assert(hi - lo < 0.05 * hi);
+    assert(roadSamples(makeArc({0, 0}, {1, 0}, {-3, 0}), 10).centre.empty());  // invalid arc
+}
+
+void invalidSamplesGiveNothing() {
+    const RaceParams p;
+    const RoadSamples none;
+    assert(lineAt(none, {}).empty());
+    assert(shortestOffsets(none, 10.0).empty());
+    assert(fastestOffsets(none, 10.0, p).empty());
+}
+
 }  // namespace
 
 int main() {
@@ -353,6 +640,24 @@ int main() {
     arcOffsets();
     arcDistances();
     polylinesHaveTheRequestedCount();
+    curvatureOfThreePoints();
+    straightRoadDrivesAtTopSpeed();
+    profileRespectsTheLimits();
+    profileOfDegenerateInput();
+    zeroWidthMeansNoChoice();
+    offsetsStayOnTheRoad();
+    shortestPathCutsTheCorner();
+    fastestLineBeatsTheCentreLine();
+    shortestIsNotAlwaysFastest();
+    offsetsFromKnotsAreSmoothAndClamped();
+    solverNeverGetsSlower();
+    solverDegenerateInput();
+    fastestLineBeatsEverySimpleLine();
+    runInAddsStraightsAtBothEnds();
+    fastestLineOnAStraightStaysPut();
+    carPositionAtTime();
+    roadSamplesFromTheCurves();
+    invalidSamplesGiveNothing();
     std::puts("curved-paths logic: all tests passed");
     return EXIT_SUCCESS;
 }
