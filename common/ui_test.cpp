@@ -139,6 +139,21 @@ void testChipColorOverrides() {
     assert(fillIs(cv, chip, gd::kTeal));  // without overrides nothing changed
 }
 
+bool sameLook(gd::ui::ChipLook a, gd::Color fill, gd::Color edge, gd::Color ink) {
+    const auto eq = [](gd::Color x, gd::Color y) { return x.r == y.r && x.g == y.g && x.b == y.b && x.a == y.a; };
+    return eq(a.fill, fill) && eq(a.edge, edge) && eq(a.ink, ink);
+}
+
+// The GPU chip (ui_gl.hpp) takes its colors from chipLook, so the table of states is tested here without a GL context.
+void testChipLook() {
+    assert(sameLook(gd::ui::chipLook({}), gd::kWhite, gd::kInk, gd::kInk));
+    assert(sameLook(gd::ui::chipLook({.hot = true}), gd::kTealSoft, gd::kInk, gd::kInk));
+    assert(sameLook(gd::ui::chipLook({.on = true, .hot = true}), gd::kTeal, gd::kInk, gd::kWhite));
+    assert(sameLook(gd::ui::chipLook({.on = true, .enabled = false}), gd::kPaper, gd::kMuted, gd::kMuted));
+    assert(sameLook(gd::ui::chipLook({.on = true, .fill = gd::kOrange}), gd::kOrange, gd::kInk, gd::kWhite));
+    assert(sameLook(gd::ui::chipLook({.edge = gd::kOrange, .ink = gd::kTealDark}), gd::kWhite, gd::kOrange, gd::kTealDark));
+}
+
 void testChipRowExposesTheCursor() {
     gd::ui::ChipRow row(16.0F, 0.0F, 30.0F);
     assert(near(row.x(), 16.0F));
@@ -192,6 +207,7 @@ int main() {
     testInside();
     testChipColors();
     testChipColorOverrides();
+    testChipLook();
     testChipRowExposesTheCursor();
     testChipLabelIsCenteredAndInsideTheChip();
     testChipRowAddUsesLabelWidth();

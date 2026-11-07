@@ -26,6 +26,7 @@
 #include "gl.hpp"
 #include "logic.hpp"
 #include "mesh.hpp"
+#include "ui_gl.hpp"
 
 namespace {
 
@@ -617,8 +618,7 @@ Mat4 lightMatrix() {
 }
 
 void hudChip(gd::gl::Hud& hud, const ChipRect& c, const char* label, bool active) {
-    hud.card(c.x, c.y, c.w, c.h, active ? gd::kTeal : gd::kWhite, gd::kInk);
-    hud.text(c.x + (c.w - hud.width(label, gd::gl::Hud::Style::Bold)) / 2.0F, c.y + 2.0F, label, active ? gd::kWhite : gd::kInk, gd::gl::Hud::Style::Bold);
+    gd::ui::drawChip(hud, SDL_FRect{c.x, c.y, c.w, c.h}, label, {.on = active});
 }
 
 const char* chipLabel(Chip id) {

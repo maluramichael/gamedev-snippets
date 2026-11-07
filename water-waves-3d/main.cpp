@@ -21,6 +21,7 @@
 
 #include "gl.hpp"
 #include "logic.hpp"
+#include "ui_gl.hpp"
 
 namespace {
 
@@ -498,10 +499,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     hud.fillRect(0.0F, kPanelTop, 960.0F, 72.0F, gd::Color{250, 250, 249, 240});
     hud.fillRect(0.0F, kPanelTop, 960.0F, 2.0F, gd::kTealDark);
     hud.text(24.0F, 486.0F, "wind:", gd::kMuted);
-    const auto chip = [&hud](SDL_FRect c, const char* label, bool active) {
-        hud.card(c.x, c.y, c.w, c.h, active ? gd::kTeal : gd::kWhite, gd::kInk);
-        hud.text(c.x + (c.w - hud.width(label, gd::gl::Hud::Style::Bold)) / 2.0F, c.y + 6.0F, label, active ? gd::kWhite : gd::kInk, gd::gl::Hud::Style::Bold);
-    };
+    const auto chip = [&hud](SDL_FRect c, const char* label, bool active) { gd::ui::drawChip(hud, c, label, {.on = active}); };
     for (std::size_t i = 0; i < kWinds.size(); ++i) chip(windChip(i), kWindNames[i], i == app.wind);
     chip(wireChip(), "wireframe", app.wireframe);
     chip(foamChip(), "foam", app.foam);

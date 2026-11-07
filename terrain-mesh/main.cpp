@@ -27,6 +27,7 @@
 
 #include "gl.hpp"
 #include "logic.hpp"
+#include "ui_gl.hpp"
 
 namespace {
 
@@ -612,8 +613,7 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     for (const Label& l : gLabels) hud.text(l.x, l.y, l.text, gd::kMuted);
     for (const Chip& c : app.chips) {
         const bool active = isActive(app, c);
-        hud.card(c.rect.x, c.rect.y, c.rect.w, c.rect.h, active ? gd::kTeal : gd::kWhite, gd::kInk);
-        hud.text(c.rect.x + (c.rect.w - hud.width(c.label, gd::gl::Hud::Style::Bold)) / 2.0F, c.rect.y + 2.0F, c.label, active ? gd::kWhite : gd::kInk, gd::gl::Hud::Style::Bold);
+        gd::ui::drawChip(hud, c.rect, c.label, {.on = active});
     }
     const char* keys = "keys: C K V space 1 2 3";
     hud.text(960.0F - 18.0F - hud.width(keys), 478.0F, keys, gd::kMuted);

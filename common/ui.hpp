@@ -9,7 +9,7 @@
 //   gd::ui::drawChip(r, hud, a, "1 Hand-set rings", {.on = isOn, .hot = gd::ui::inside(mouse, a)});
 //   gd::ui::drawChip(r, hud, b, "2 Naive", {.on = naive, .fill = gd::kOrange});   // orange instead of teal while on
 //
-// `row.x()` is the cursor, for a label that sits between two chips.
+// `row.x()` is the cursor, for a label that sits between two chips. GPU demos (gl.hpp) include ui_gl.hpp for the same chip.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -35,13 +35,25 @@ struct ChipState {
     std::optional<Color> ink;
 };
 
+/// The three colors of a chip. `drawChip` for the SDL renderer and the GL variant in ui_gl.hpp both take them from here.
+struct ChipLook {
+    Color fill;
+    Color edge;
+    Color ink;
+};
+
+inline ChipLook chipLook(const ChipState& s) {
+    return {s.fill.value_or(!s.enabled ? kPaper : s.on ? kTeal : s.hot ? kTealSoft : kWhite),
+            s.edge.value_or(s.enabled ? kInk : kMuted),
+            s.ink.value_or(!s.enabled ? kMuted : s.on ? kWhite : kInk)};
+}
+
 inline void drawChip(SDL_Renderer* r, const Hud& hud, const SDL_FRect& rect, std::string_view label, ChipState s = {}) {
-    const Color fill = s.fill.value_or(!s.enabled ? kPaper : s.on ? kTeal : s.hot ? kTealSoft : kWhite);
-    const Color ink = s.ink.value_or(!s.enabled ? kMuted : s.on ? kWhite : kInk);
-    card(r, rect.x, rect.y, rect.w, rect.h, fill, s.edge.value_or(s.enabled ? kInk : kMuted));
+    const ChipLook look = chipLook(s);
+    card(r, rect.x, rect.y, rect.w, rect.h, look.fill, look.edge);
     const float ty = rect.y + (rect.h - hud.lineHeight(Hud::Style::Bold)) / 2.0F;
     const float tx = rect.x + (rect.w - hud.width(label, Hud::Style::Bold)) / 2.0F;
-    hud.text(r, tx, ty, label, ink, Hud::Style::Bold);
+    hud.text(r, tx, ty, label, look.ink, Hud::Style::Bold);
 }
 
 /// Places chips left to right. `gap` adds space before the next chip, `newRow` goes back to the left edge.

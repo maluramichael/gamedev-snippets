@@ -18,6 +18,7 @@
 
 #include "gl.hpp"
 #include "logic.hpp"
+#include "ui_gl.hpp"
 
 namespace {
 
@@ -241,15 +242,12 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     for (std::size_t i = 0; i < kDamping.size(); ++i) {
         const SDL_FRect c = dampingChip(i);
         const bool active = i == app.dampingIndex;
-        hud.card(c.x, c.y, c.w, c.h, active ? gd::kTeal : gd::kWhite, gd::kInk);
         SDL_snprintf(label, sizeof label, "%.3g", static_cast<double>(kDamping[i]));
-        hud.text(c.x + (c.w - hud.width(label, gd::gl::Hud::Style::Bold)) / 2.0F, c.y + 6.0F, label, active ? gd::kWhite : gd::kInk, gd::gl::Hud::Style::Bold);
+        gd::ui::drawChip(hud, c, label, {.on = active});
     }
     hud.text(440.0F, 486.0F, "rain:", gd::kMuted);
     const SDL_FRect rc = rainChip();
-    hud.card(rc.x, rc.y, rc.w, rc.h, app.rain ? gd::kTeal : gd::kWhite, gd::kInk);
-    const char* rainLabel = app.rain ? "on" : "off";
-    hud.text(rc.x + (rc.w - hud.width(rainLabel, gd::gl::Hud::Style::Bold)) / 2.0F, rc.y + 6.0F, rainLabel, app.rain ? gd::kWhite : gd::kInk, gd::gl::Hud::Style::Bold);
+    gd::ui::drawChip(hud, rc, app.rain ? "on" : "off", {.on = app.rain});
     const char* hint = "click or drag: waves";
     hud.text(960.0F - 40.0F - hud.width(hint), 478.0F, hint, gd::kInk);
     const char* keys = "keys: 1 2 3 R";
