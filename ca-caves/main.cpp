@@ -36,6 +36,7 @@ constexpr float kMapX = 30.0F;
 constexpr float kMapY = 36.0F;
 constexpr float kStatsY = 414.0F;
 constexpr float kSliderY = 444.0F;
+constexpr float kSliderCy = kSliderY + 11.0F;
 constexpr float kTrackX = 300.0F;
 constexpr float kTrackW = 280.0F;
 constexpr float kChipY = 480.0F;
@@ -224,7 +225,7 @@ void layoutChips(App& app) {
     for (const Def& d : defs) app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
 }
 
-bool onSlider(float x, float y) { return x >= kTrackX - 10.0F && x <= kTrackX + kTrackW + 10.0F && y >= kSliderY - 4.0F && y <= kSliderY + 30.0F; }
+bool onSlider(float x, float y) { return gd::ui::inside(SDL_FPoint{x, y}, gd::ui::sliderHit(kTrackX, kSliderCy, kTrackW)); }
 
 void dragSliderTo(App& app, float mx) {
     const double t = std::clamp(static_cast<double>((mx - kTrackX) / kTrackW), 0.0, 1.0);
@@ -291,13 +292,8 @@ void drawSlider(App& app) {
     SDL_Renderer* r = app.renderer;
     app.hud.text(r, 40.0F, kSliderY, "Wall density", gd::kInk, gd::Hud::Style::Bold);
     app.hud.text(r, 166.0F, kSliderY, "Left/Right", gd::kMuted);
-    const float cy = kSliderY + 11.0F;
     const double t = (app.density - kDensityLo) / (kDensityHi - kDensityLo);
-    const float knobX = kTrackX + kTrackW * static_cast<float>(t);
-    gd::fillRect(r, kTrackX, cy - 2.0F, kTrackW, 4.0F, gd::kGrid);
-    gd::strokeRect(r, kTrackX, cy - 2.0F, kTrackW, 4.0F, gd::kMuted);
-    gd::fillRect(r, kTrackX, cy - 2.0F, knobX - kTrackX, 4.0F, gd::kTeal);
-    gd::card(r, knobX - 6.0F, cy - 9.0F, 12.0F, 18.0F, app.dragSlider ? gd::kTeal : gd::kWhite, gd::kInk);
+    gd::ui::drawSlider(r, kTrackX, kSliderCy, kTrackW, static_cast<float>(t), {.held = app.dragSlider});
     char value[16];
     SDL_snprintf(value, sizeof value, "%.2f", app.density);
     app.hud.text(r, kTrackX + kTrackW + 20.0F, kSliderY, value, gd::kTealDark, gd::Hud::Style::Bold);

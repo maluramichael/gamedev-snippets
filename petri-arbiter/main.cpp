@@ -46,6 +46,7 @@ constexpr float kSliderX = 112.0F;
 constexpr float kSliderW = 216.0F;
 constexpr float kCardX = 24.0F;
 constexpr float kCardY = 372.0F;
+constexpr float kSliderCenterY = kCardY + 18.0F;  // middle of the former 8 px track
 constexpr float kCardW = 440.0F;
 constexpr float kCardH = 84.0F;
 constexpr gd::Color kInkSoft{17, 24, 39, 70};
@@ -129,7 +130,7 @@ int countFromX(float x) {
     return pa::kMinAgents + static_cast<int>(std::lround(t * (pa::kMaxAgents - pa::kMinAgents)));
 }
 
-SDL_FRect sliderRect() { return SDL_FRect{kSliderX - 14.0F, kCardY + 2.0F, kSliderW + 28.0F, 28.0F}; }
+SDL_FRect sliderRect() { return gd::ui::sliderHit(kSliderX, kSliderCenterY, kSliderW); }
 
 /// The agent a click at `p` hits: the nearest one that can still be hit (waiting or at the gun).
 int agentAt(const App& app, pa::Vec2 p) {
@@ -393,12 +394,8 @@ void drawCard(App& app) {
 
     // Slider: number of agents.
     app.hud.text(r, kCardX + 12.0F, kCardY + 6.0F, "AGENTS", gd::kInk, gd::Hud::Style::Bold);
-    const float ty = kCardY + 14.0F;
-    gd::fillRect(r, kSliderX, ty, kSliderW, 8.0F, gd::kGrid);
     const float frac = static_cast<float>(sim.count - pa::kMinAgents) / static_cast<float>(pa::kMaxAgents - pa::kMinAgents);
-    gd::fillRect(r, kSliderX, ty, kSliderW * frac, 8.0F, gd::kTeal);
-    gd::strokeRect(r, kSliderX, ty, kSliderW, 8.0F, gd::kInk);
-    gd::card(r, kSliderX + kSliderW * frac - 6.0F, ty - 7.0F, 12.0F, 22.0F, app.dragging ? gd::kTeal : gd::kWhite, gd::kInk);
+    gd::ui::drawSlider(r, kSliderX, kSliderCenterY, kSliderW, frac, {.held = app.dragging});
     app.hud.text(r, kSliderX + kSliderW + 20.0F, kCardY + 6.0F, number(sim.count), gd::kInk, gd::Hud::Style::Bold);
 
     const char* why = sim.policy == pa::Policy::Fifo      ? "registration order, number = distance"

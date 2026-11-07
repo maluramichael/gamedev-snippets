@@ -294,7 +294,11 @@ void layoutChips(App& app) {
     }
 }
 
-bool onSlider(float x, float y) { return x >= kTrackX - 10.0F && x <= kTrackX + kTrackW + 10.0F && y >= kRow1Y - 2.0F && y <= kRow1Y + kChipH + 2.0F; }
+bool onSlider(float x, float y) {
+    const SDL_FPoint p{x, y};
+    const SDL_FRect hit = gd::ui::sliderHit(kTrackX, kRow1Y + kChipH / 2.0F, kTrackW);
+    return SDL_PointInRectFloat(&p, &hit);
+}
 
 void dragSliderTo(App& app, float mx) { app.speedT = std::clamp(static_cast<double>((mx - kTrackX) / kTrackW), 0.0, 1.0); }
 
@@ -484,11 +488,7 @@ void drawSlider(App& app) {
     SDL_Renderer* r = app.renderer;
     app.hud.text(r, kTrackX - 94.0F, kRow1Y + 6.0F, "Grains/s", gd::kInk, gd::Hud::Style::Bold);
     const float cy = kRow1Y + kChipH / 2.0F;
-    const float knobX = kTrackX + kTrackW * static_cast<float>(app.speedT);
-    gd::fillRect(r, kTrackX, cy - 2.0F, kTrackW, 4.0F, gd::kGrid);
-    gd::strokeRect(r, kTrackX, cy - 2.0F, kTrackW, 4.0F, gd::kMuted);
-    gd::fillRect(r, kTrackX, cy - 2.0F, knobX - kTrackX, 4.0F, gd::kTeal);
-    gd::card(r, knobX - 6.0F, cy - 9.0F, 12.0F, 18.0F, app.dragSlider ? gd::kTeal : gd::kWhite, gd::kInk);
+    gd::ui::drawSlider(r, kTrackX, cy, kTrackW, static_cast<float>(app.speedT), {.held = app.dragSlider});
     app.hud.text(r, kTrackX + kTrackW + 16.0F, kRow1Y + 6.0F, sp::grouped(static_cast<long long>(grainRate(app))), gd::kTealDark, gd::Hud::Style::Bold);
 }
 

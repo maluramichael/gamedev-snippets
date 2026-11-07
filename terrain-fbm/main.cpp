@@ -131,6 +131,9 @@ void sliderFromMouse(App& app, float mx) {
 
 float rowTop(int i) { return kPanelY + kRowH * static_cast<float>(i); }
 
+/// Vertical center of the track of slider `i`, below its label.
+float trackCy(int i) { return rowTop(i) + 29.0F; }
+
 void layoutChips(App& app) {
     struct Def {
         Action action;
@@ -280,13 +283,8 @@ void drawSliders(App& app) {
         }
         app.hud.text(r, kSliderX + 4.0F, y, d.label, gd::kInk, gd::Hud::Style::Bold);
         app.hud.text(r, kSliderX + kSliderW - 4.0F - app.hud.width(value, gd::Hud::Style::Bold), y, value, gd::kTealDark, gd::Hud::Style::Bold);
-        const float ty = y + 29.0F;
-        const auto knobX = kTrackX + kTrackW * static_cast<float>(tn::tOfValue(v, d.lo, d.hi));
-        gd::fillRect(r, kTrackX, ty - 2.0F, kTrackW, 4.0F, gd::kGrid);
-        gd::strokeRect(r, kTrackX, ty - 2.0F, kTrackW, 4.0F, gd::kMuted);
-        gd::fillRect(r, kTrackX, ty - 2.0F, knobX - kTrackX, 4.0F, gd::kTeal);
         const bool held = app.drag == Drag::Slider && app.slider == i;
-        gd::card(r, knobX - 6.0F, ty - 9.0F, 12.0F, 18.0F, held ? gd::kTeal : gd::kWhite, gd::kInk);
+        gd::ui::drawSlider(r, kTrackX, trackCy(i), kTrackW, static_cast<float>(tn::tOfValue(v, d.lo, d.hi)), {.held = held});
     }
 }
 
@@ -446,7 +444,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                 }
             }
             for (int i = 0; i < static_cast<int>(kSliders.size()); ++i) {
-                if (inRect(mx, my, kSliderX, rowTop(i) - 4.0F, kSliderW, kRowH - 2.0F)) {
+                const SDL_FRect hit = gd::ui::sliderHit(kTrackX, trackCy(i), kTrackW);
+                if (SDL_PointInRectFloat(&p, &hit)) {
                     app.drag = Drag::Slider;
                     app.slider = i;
                     sliderFromMouse(app, mx);

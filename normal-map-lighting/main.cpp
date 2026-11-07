@@ -51,6 +51,7 @@ constexpr float kRowY = 380.0F;
 constexpr float kSliderX = 630.0F;
 constexpr float kSliderW = 250.0F;
 constexpr float kSliderY = 435.0F;
+constexpr float kSliderCy = kSliderY + 4.0F;  // vertical center of the track
 constexpr float kChipY = 476.0F;
 constexpr float kChipH = 34.0F;
 
@@ -340,12 +341,8 @@ void drawInspector(App& app) {
 void drawSlider(App& app) {
     SDL_Renderer* r = app.renderer;
     app.hud.text(r, kColX, kSliderY - 9.0F, "light height", gd::kMuted);
-    gd::fillRect(r, kSliderX, kSliderY, kSliderW, 8.0F, gd::kGrid);
-    gd::strokeRect(r, kSliderX, kSliderY, kSliderW, 8.0F, gd::kInk);
     const float t = (app.heightFrac - kHeightMin) / (kHeightMax - kHeightMin);
-    const float kx = kSliderX + t * kSliderW;
-    gd::fillRect(r, kSliderX, kSliderY, kx - kSliderX, 8.0F, gd::kTeal);
-    gd::card(r, kx - 6.0F, kSliderY - 6.0F, 12.0F, 20.0F, app.draggingSlider ? gd::kTeal : gd::kWhite, gd::kInk);
+    gd::ui::drawSlider(r, kSliderX, kSliderCy, kSliderW, t, {.held = app.draggingSlider});
     char label[16];
     SDL_snprintf(label, sizeof label, "%.2f", static_cast<double>(app.heightFrac));
     app.hud.text(r, kSliderX + kSliderW + 12.0F, kSliderY - 9.0F, label, gd::kInk, gd::Hud::Style::Bold);
@@ -475,7 +472,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                     return SDL_APP_CONTINUE;
                 }
             }
-            const SDL_FRect grab{kSliderX - 10.0F, kSliderY - 10.0F, kSliderW + 20.0F, 28.0F};
+            const SDL_FRect grab = gd::ui::sliderHit(kSliderX, kSliderCy, kSliderW);
             if (SDL_PointInRectFloat(&p, &grab)) {
                 app.draggingSlider = true;
                 setFromSlider(app, p.x);

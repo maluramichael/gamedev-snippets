@@ -56,6 +56,30 @@ inline void drawChip(SDL_Renderer* r, const Hud& hud, const SDL_FRect& rect, std
     hud.text(r, tx, ty, label, look.ink, Hud::Style::Bold);
 }
 
+/// Look of a horizontal slider. Everything but the track position and the value fraction follows from the state.
+struct SliderState {
+    bool held = false;     // knob is being dragged: teal knob
+    bool dimmed = false;   // slider has no effect right now: no teal fill, muted knob edge (never hidden)
+    std::optional<Color> heldFill;  // knob color while held, for example kOrange on the naive side
+};
+
+inline constexpr float kSliderTrackH = 4.0F;
+inline constexpr float kSliderKnobW = 14.0F;
+inline constexpr float kSliderKnobH = 24.0F;
+
+/// Track `x`, `cy` (vertical center) and width `w`, value as fraction `t` in 0..1. Label and value text are the demo's own.
+inline void drawSlider(SDL_Renderer* r, float x, float cy, float w, float t, SliderState s = {}) {
+    t = t < 0.0F ? 0.0F : t > 1.0F ? 1.0F : t;
+    fillRect(r, x, cy - kSliderTrackH / 2.0F, w, kSliderTrackH, kGrid);
+    strokeRect(r, x, cy - kSliderTrackH / 2.0F, w, kSliderTrackH, kMuted);
+    if (!s.dimmed) fillRect(r, x, cy - kSliderTrackH / 2.0F, w * t, kSliderTrackH, kTeal);
+    const Color knob = s.held ? s.heldFill.value_or(kTeal) : kWhite;
+    card(r, x + w * t - kSliderKnobW / 2.0F, cy - kSliderKnobH / 2.0F, kSliderKnobW, kSliderKnobH, knob, s.dimmed ? kMuted : kInk);
+}
+
+/// Where a click grabs the knob or the track: the knob's height, a little wider than the track on both ends.
+inline SDL_FRect sliderHit(float x, float cy, float w) { return SDL_FRect{x - 8.0F, cy - kSliderKnobH / 2.0F, w + 16.0F, kSliderKnobH}; }
+
 /// Places chips left to right. `gap` adds space before the next chip, `newRow` goes back to the left edge.
 class ChipRow {
 public:

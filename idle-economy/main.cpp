@@ -59,6 +59,7 @@ constexpr float kPrestigeH = 82.0F;
 constexpr float kSliderX = kPanelX + 16.0F;
 constexpr float kSliderW = kPanelW - 32.0F;
 constexpr float kSliderTrackY = kGrowthY + 42.0F;
+constexpr float kSliderCy = kSliderTrackY + 0.5F;
 
 enum class Action { Mode, LogY, LogTime, Auto, Pause, Restart, Speed, Amount, Prestige };
 
@@ -183,7 +184,7 @@ void drawChip(App& app, const Chip& c) {
 
 float sliderFraction(const App& app) { return static_cast<float>(std::clamp((app.game.rules.growth - kGrowthMin) / (kGrowthMax - kGrowthMin), 0.0, 1.0)); }
 
-bool onSlider(SDL_FPoint p) { return p.x >= kSliderX - 8.0F && p.x <= kSliderX + kSliderW + 8.0F && p.y >= kSliderTrackY - 14.0F && p.y <= kSliderTrackY + 14.0F; }
+bool onSlider(SDL_FPoint p) { return gd::ui::inside(p, gd::ui::sliderHit(kSliderX, kSliderCy, kSliderW)); }
 
 /// Changing the growth restarts the demo: the same buildings at a different price curve are a different game.
 void setGrowth(App& app, float mouseX) {
@@ -351,10 +352,7 @@ void drawGrowth(App& app) {
     app.hud.text(r, kSliderX, kGrowthY + 6.0F, "growth", gd::kInk, gd::Hud::Style::Bold);
     app.hud.text(r, kSliderX + app.hud.width("growth", gd::Hud::Style::Bold) + 10.0F, kGrowthY + 6.0F, "restarts", gd::kMuted);
     rightText(app, kSliderX + kSliderW, kGrowthY + 6.0F, idle::formatBig(app.game.rules.growth), gd::kTealDark, gd::Hud::Style::Bold);
-    gd::fillRect(r, kSliderX, kSliderTrackY - 2.0F, kSliderW, 5.0F, gd::Color{17, 24, 39, 60});
-    const float hx = kSliderX + sliderFraction(app) * kSliderW;
-    gd::fillRect(r, kSliderX, kSliderTrackY - 2.0F, hx - kSliderX, 5.0F, gd::kTeal);
-    gd::card(r, hx - 6.0F, kSliderTrackY - 10.0F, 12.0F, 20.0F, app.dragging ? gd::kOrange : gd::kTeal, gd::kInk);
+    gd::ui::drawSlider(r, kSliderX, kSliderCy, kSliderW, sliderFraction(app), {.held = app.dragging});
 }
 
 void drawBuildings(App& app) {

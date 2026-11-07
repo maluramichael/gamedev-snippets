@@ -44,6 +44,7 @@ constexpr float kSliderY0 = 352.0F;
 constexpr float kSliderPitch = 40.0F;
 constexpr float kTrackX0 = 636.0F;
 constexpr float kTrackX1 = 924.0F;
+constexpr float kTrackOffset = 31.0F;  // track center below the slider's label row
 
 constexpr float kStatsY = 436.0F;
 constexpr float kChipH = 30.0F;
@@ -171,6 +172,7 @@ float& sliderValueRef(App& app, int i) { return i == 0 ? app.threshold : app.sof
 float sliderLo(int i) { return i == 0 ? 0.10F : 0.0F; }
 float sliderHi(int i) { return i == 0 ? 0.90F : 0.40F; }
 float sliderTop(int i) { return kSliderY0 + kSliderPitch * static_cast<float>(i); }
+SDL_FRect sliderHitRect(int i) { return gd::ui::sliderHit(kTrackX0, sliderTop(i) + kTrackOffset, kTrackX1 - kTrackX0); }
 
 void setSliderFromMouse(App& app, int i, float mouseX) {
     sliderValueRef(app, i) = tl::sliderValue(mouseX, kTrackX0, kTrackX1, sliderLo(i), sliderHi(i));
@@ -298,12 +300,10 @@ void drawSlider(App& app, int i) {
     char value[16];
     SDL_snprintf(value, sizeof value, "%.2f", static_cast<double>(sliderValueRef(app, i)));
     app.hud.text(r, kPanelX + kCardW - app.hud.width(value, gd::Hud::Style::Bold), y, value, text, gd::Hud::Style::Bold);
-    const float ty = y + 28.0F;
-    gd::fillRect(r, kTrackX0, ty, kTrackX1 - kTrackX0, 6.0F, gd::kWhite);
     const float kx = tl::sliderPos(sliderValueRef(app, i), kTrackX0, kTrackX1, sliderLo(i), sliderHi(i));
-    gd::fillRect(r, kTrackX0, ty, kx - kTrackX0, 6.0F, used ? gd::kTeal : gd::kMuted);
-    gd::strokeRect(r, kTrackX0, ty, kTrackX1 - kTrackX0, 6.0F, gd::kInk);
-    gd::card(r, kx - 6.0F, ty - 8.0F, 12.0F, 22.0F, gd::kWhite, gd::kInk);
+    const float t = (kx - kTrackX0) / (kTrackX1 - kTrackX0);
+    const bool held = app.drag == (i == 0 ? Drag::Threshold : Drag::Softness);
+    gd::ui::drawSlider(r, kTrackX0, y + kTrackOffset, kTrackX1 - kTrackX0, t, {.held = held, .dimmed = !used});
 }
 
 void drawScene(App& app) {
@@ -449,7 +449,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                 }
             }
             for (int i = 0; i < 2; ++i) {
-                if (inRect(p, kPanelX, sliderTop(i) - 4.0F, kCardW, kSliderPitch)) {
+                if (gd::ui::inside(p, sliderHitRect(i))) {
                     app.drag = i == 0 ? Drag::Threshold : Drag::Softness;
                     setSliderFromMouse(app, i, p.x);
                     return SDL_APP_CONTINUE;

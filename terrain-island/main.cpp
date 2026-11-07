@@ -38,7 +38,7 @@ constexpr float kColW = 416.0F;
 constexpr float kChipH = 30.0F;
 constexpr float kSliderX = 690.0F;
 constexpr float kSliderW = 190.0F;
-constexpr float kSliderH = 26.0F;
+constexpr float kSliderCenterOffset = 13.0F;  // track center below the row's top
 
 enum class Action { Circle, Square, Diamond, Subtract, Lerp, ViewIsland, ViewNoise, ViewFalloff, NewSeed };
 enum class View { Island, Noise, Falloff };
@@ -98,7 +98,7 @@ void sliderSet(App& app, int i, float v) {
     }
 }
 
-SDL_FRect sliderRect(int i) { return SDL_FRect{kSliderX - 8.0F, kSliders[static_cast<std::size_t>(i)].y, kSliderW + 16.0F, kSliderH}; }
+SDL_FRect sliderRect(int i) { return gd::ui::sliderHit(kSliderX, kSliders[static_cast<std::size_t>(i)].y + kSliderCenterOffset, kSliderW); }
 
 void dragTo(App& app, int i, float px) {
     const SliderDef& s = kSliders[static_cast<std::size_t>(i)];
@@ -330,10 +330,7 @@ void drawPanel(App& app) {
         const float v = sliderGet(app, i);
         const float t = std::clamp((v - s.lo) / (s.hi - s.lo), 0.0F, 1.0F);
         app.hud.text(r, kColX, s.y + 2.0F, s.label, gd::kInk);
-        gd::fillRect(r, kSliderX, s.y + 10.0F, kSliderW, 6.0F, gd::kGrid);
-        gd::fillRect(r, kSliderX, s.y + 10.0F, kSliderW * t, 6.0F, gd::kTeal);
-        gd::strokeRect(r, kSliderX, s.y + 10.0F, kSliderW, 6.0F, gd::kInk);
-        gd::card(r, kSliderX + kSliderW * t - 5.0F, s.y + 2.0F, 10.0F, 22.0F, app.dragSlider == i ? gd::kOrange : gd::kWhite, gd::kInk);
+        gd::ui::drawSlider(r, kSliderX, s.y + kSliderCenterOffset, kSliderW, t, {.held = app.dragSlider == i});
         SDL_snprintf(line, sizeof line, "%.2f", static_cast<double>(v));
         app.hud.text(r, kSliderX + kSliderW + 16.0F, s.y + 2.0F, line, gd::kInk, gd::Hud::Style::Bold);
     }

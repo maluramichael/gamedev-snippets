@@ -353,11 +353,9 @@ void drawMap(App& app) {
 void drawControls(App& app) {
     SDL_Renderer* r = app.renderer;
     app.hud.text(r, kFieldX, kSliderY - 11.0F, "Q/E Speed", gd::kInk, gd::Hud::Style::Bold);
-    gd::fillRect(r, kSliderX0, kSliderY - 2.0F, kSliderX1 - kSliderX0, 4.0F, gd::kGrid);
-    gd::strokeRect(r, kSliderX0, kSliderY - 2.0F, kSliderX1 - kSliderX0, 4.0F, gd::kInk);
     const auto x = static_cast<float>(pm::xFromSpeed(app.speed, static_cast<double>(kSliderX0), static_cast<double>(kSliderX1), kMinSpeed, kMaxSpeed));
-    gd::fillRect(r, kSliderX0, kSliderY - 2.0F, x - kSliderX0, 4.0F, gd::kTeal);
-    gd::card(r, x - 6.0F, kSliderY - 10.0F, 12.0F, 20.0F, app.draggingSlider ? gd::kOrange : gd::kWhite, gd::kInk);
+    const float t = (x - kSliderX0) / (kSliderX1 - kSliderX0);
+    gd::ui::drawSlider(r, kSliderX0, kSliderY, kSliderX1 - kSliderX0, t, {.held = app.draggingSlider});
     char value[24];
     SDL_snprintf(value, sizeof value, "%d cells/s", app.speed);
     app.hud.text(r, kSliderX1 + 18.0F, kSliderY - 11.0F, value, gd::kInk, gd::Hud::Style::Bold);
@@ -393,7 +391,7 @@ void draw(App& app) {
     drawControls(app);
 }
 
-bool inSliderHit(float x, float y) { return x >= kSliderX0 - 12.0F && x <= kSliderX1 + 12.0F && y >= kSliderY - 14.0F && y <= kSliderY + 14.0F; }
+bool inSliderHit(float x, float y) { return gd::ui::inside(SDL_FPoint{x, y}, gd::ui::sliderHit(kSliderX0, kSliderY, kSliderX1 - kSliderX0)); }
 
 void setSpeedFromX(App& app, float x) {
     app.speed = pm::speedFromX(static_cast<double>(x), static_cast<double>(kSliderX0), static_cast<double>(kSliderX1), kMinSpeed, kMaxSpeed);

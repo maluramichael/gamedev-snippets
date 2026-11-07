@@ -224,7 +224,7 @@ void apply(App& app, Action a) {
     }
 }
 
-SDL_FRect sliderHit(std::size_t i) { return SDL_FRect{kSliderX[i] - 10.0F, kSliderTrackY - 13.0F, kSliderW + 20.0F, 26.0F}; }
+SDL_FRect sliderHit(std::size_t i) { return gd::ui::sliderHit(kSliderX[i], kSliderTrackY, kSliderW); }
 
 void setSlider(App& app, std::size_t i, float mouseX) {
     const SliderDef& d = kSliders[i];
@@ -414,11 +414,7 @@ void drawScene(App& app) {
         SDL_snprintf(value, sizeof value, i == 2 ? "%+.2f" : "%.2f", noNegativeZero(app.target[i]));
         app.hud.text(r, x + kSliderW - app.hud.width(value, gd::Hud::Style::Bold), kSliderLabelY, value, gd::kTealDark, gd::Hud::Style::Bold);
         const float t = static_cast<float>(serp::sliderFraction(app.target[i], def.lo, def.hi));
-        gd::fillRect(r, x, kSliderTrackY - 2.0F, kSliderW, 4.0F, gd::kGrid);
-        gd::strokeRect(r, x, kSliderTrackY - 2.0F, kSliderW, 4.0F, gd::kMuted);
-        gd::fillRect(r, x, kSliderTrackY - 2.0F, kSliderW * t, 4.0F, gd::kTeal);
-        const bool held = app.dragSlider == static_cast<int>(i);
-        gd::card(r, x + kSliderW * t - 6.0F, kSliderTrackY - 11.0F, 12.0F, 22.0F, held ? gd::kTeal : gd::kWhite, gd::kInk);
+        gd::ui::drawSlider(r, x, kSliderTrackY, kSliderW, t, {.held = app.dragSlider == static_cast<int>(i)});
     }
     app.hud.text(r, 40.0F, kChipY + 8.0F, "ground", gd::kMuted);
     for (const Chip& c : app.chips) {

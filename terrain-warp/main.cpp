@@ -48,7 +48,7 @@ constexpr float kPanelW = 268.0F;
 constexpr float kPanelH = 390.0F;
 constexpr float kSliderX = 682.0F;
 constexpr float kSliderW = 240.0F;
-constexpr float kSliderY = 130.0F;
+constexpr float kSliderCenterY = 134.0F;  // middle of the former 8 px track at y 130
 constexpr float kChipY = 476.0F;
 constexpr float kChipH = 34.0F;
 constexpr float kSeaLevel = 0.42F;
@@ -364,11 +364,7 @@ void drawPanel(App& app) {
     app.hud.text(r, x, 74.0F, hundredths(app.params.strength), gd::kInk, gd::Hud::Style::Large);
 
     // Slider.
-    gd::fillRect(r, kSliderX, kSliderY, kSliderW, 8.0F, gd::kGrid);
-    gd::strokeRect(r, kSliderX, kSliderY, kSliderW, 8.0F, gd::kInk);
-    const float fillW = kSliderW * static_cast<float>(app.params.strength / kMaxStrength);
-    gd::fillRect(r, kSliderX + 1.0F, kSliderY + 1.0F, std::max(0.0F, fillW - 2.0F), 6.0F, gd::kTeal);
-    gd::card(r, kSliderX + fillW - 7.0F, kSliderY - 8.0F, 14.0F, 24.0F, gd::kWhite, gd::kInk);
+    gd::ui::drawSlider(r, kSliderX, kSliderCenterY, kSliderW, static_cast<float>(app.params.strength / kMaxStrength), {.held = app.dragSlider});
 
     app.hud.text(r, x, 170.0F, "LOOKUP", gd::kMuted);
     const int stages = app.params.stages;
@@ -405,7 +401,10 @@ void sliderToStrength(App& app, float x) {
     setStrengthByHand(app, static_cast<double>((x - kSliderX) / kSliderW) * kMaxStrength);
 }
 
-bool onSlider(SDL_FPoint p) { return p.x >= kSliderX - 10.0F && p.x <= kSliderX + kSliderW + 10.0F && p.y >= kSliderY - 14.0F && p.y <= kSliderY + 22.0F; }
+bool onSlider(SDL_FPoint p) {
+    const SDL_FRect hit = gd::ui::sliderHit(kSliderX, kSliderCenterY, kSliderW);
+    return SDL_PointInRectFloat(&p, &hit);
+}
 
 void releaseDrags(App& app) {
     app.dragSplit = false;

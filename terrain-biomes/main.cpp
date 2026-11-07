@@ -245,20 +245,19 @@ bool active(const App& app, Action action) {
     return false;
 }
 
-void drawSlider(const App& app, const Slider& s) {
+/// Vertical center of a slider's track.
+float trackCy(const Slider& s) { return s.track.y + s.track.h / 2.0F; }
+
+void drawSlider(const App& app, const Slider& s, bool held) {
     SDL_Renderer* r = app.renderer;
     const bool off = s.softOnly && !app.params.soft;
     const gd::Color label = off ? gd::kGrid : gd::kMuted;
-    const gd::Color body = off ? gd::kGrid : gd::kTeal;
     app.hud.text(r, s.track.x, s.track.y - 28.0F, s.label, label);
     char value[24];
     SDL_snprintf(value, sizeof value, s.degrees ? "%.*f°" : "%.*f", s.decimals, *s.value);
     app.hud.text(r, s.track.x + s.track.w - app.hud.width(value, gd::Hud::Style::Bold), s.track.y - 28.0F, value, off ? gd::kGrid : gd::kInk, gd::Hud::Style::Bold);
     const float t = static_cast<float>((*s.value - s.lo) / (s.hi - s.lo));
-    gd::fillRect(r, s.track.x, s.track.y, s.track.w, s.track.h, gd::kWhite);
-    gd::fillRect(r, s.track.x, s.track.y, s.track.w * t, s.track.h, body);
-    gd::strokeRect(r, s.track.x, s.track.y, s.track.w, s.track.h, off ? gd::kGrid : gd::kInk);
-    if (!off) gd::card(r, s.track.x + s.track.w * t - 5.0F, s.track.y - 5.0F, 10.0F, 20.0F, gd::kWhite, gd::kInk);
+    gd::ui::drawSlider(r, s.track.x, trackCy(s), s.track.w, t, {.held = held, .dimmed = off});
 }
 
 void drawScene(App& app) {
@@ -338,7 +337,7 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
     }
-    for (const Slider& s : app.sliders) drawSlider(app, s);
+    for (std::size_t i = 0; i < app.sliders.size(); ++i) drawSlider(app, app.sliders[i], app.dragSlider == static_cast<int>(i));
     app.hud.text(r, 660.0F, 490.0F, "hover the map to probe", gd::kMuted);
 }
 
@@ -399,7 +398,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                 if (gd::ui::inside(p, c.rect)) apply(app, c.action);
             }
             for (std::size_t i = 0; i < app.sliders.size(); ++i) {
-                const SDL_FRect grab{app.sliders[i].track.x - 8.0F, app.sliders[i].track.y - 10.0F, app.sliders[i].track.w + 16.0F, 30.0F};
+                const SDL_FRect grab = gd::ui::sliderHit(app.sliders[i].track.x, trackCy(app.sliders[i]), app.sliders[i].track.w);
                 if (SDL_PointInRectFloat(&p, &grab)) {
                     app.dragSlider = static_cast<int>(i);
                     setSliderFromX(app, app.sliders[i], p.x);

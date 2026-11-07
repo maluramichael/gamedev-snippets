@@ -43,6 +43,7 @@ constexpr float kSliderW = 272.0F;
 constexpr float kTrackX = 672.0F;
 constexpr float kTrackW = 256.0F;
 constexpr float kRowH = 40.0F;
+constexpr float kSliderTrackOffset = 29.0F;  // track center below the row top
 constexpr float kChipY = 490.0F;
 constexpr float kChipH = 34.0F;
 constexpr float kChartX = 24.0F;
@@ -346,13 +347,9 @@ void drawSliders(App& app) {
         SDL_snprintf(value, sizeof value, d.format, v);
         app.hud.text(r, kSliderX + 4.0F, y, d.label, gd::kInk, gd::Hud::Style::Bold);
         app.hud.text(r, kSliderX + kSliderW - 4.0F - app.hud.width(value, gd::Hud::Style::Bold), y, value, gd::kTealDark, gd::Hud::Style::Bold);
-        const float ty = y + 29.0F;
-        const float knobX = kTrackX + kTrackW * static_cast<float>(te::tOfValue(v, d.lo, d.hi));
-        gd::fillRect(r, kTrackX, ty - 2.0F, kTrackW, 4.0F, gd::kGrid);
-        gd::strokeRect(r, kTrackX, ty - 2.0F, kTrackW, 4.0F, gd::kMuted);
-        gd::fillRect(r, kTrackX, ty - 2.0F, knobX - kTrackX, 4.0F, gd::kTeal);
+        const float ty = y + kSliderTrackOffset;
         const bool held = app.drag == Drag::Slider && app.slider == i;
-        gd::card(r, knobX - 6.0F, ty - 9.0F, 12.0F, 18.0F, held ? gd::kTeal : gd::kWhite, gd::kInk);
+        gd::ui::drawSlider(r, kTrackX, ty, kTrackW, static_cast<float>(te::tOfValue(v, d.lo, d.hi)), {.held = held});
     }
 }
 
@@ -572,7 +569,8 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                 }
             }
             for (int i = 0; i < static_cast<int>(kSliders.size()); ++i) {
-                if (inRect(mx, my, kSliderX, rowTop(i) - 4.0F, kSliderW, kRowH - 2.0F)) {
+                const SDL_FRect hit = gd::ui::sliderHit(kTrackX, rowTop(i) + kSliderTrackOffset, kTrackW);
+                if (inRect(mx, my, hit.x, hit.y, hit.w, hit.h)) {
                     app.drag = Drag::Slider;
                     app.slider = i;
                     sliderFromMouse(app, mx);

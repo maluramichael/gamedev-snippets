@@ -346,11 +346,9 @@ void drawPanel(App& app) {
     app.hud.text(r, kPanelX + kPanelW - 14.0F - app.hud.width(value), 190.0F, value, pct == 0 ? gd::kMuted : gd::kOrange);
 
     // Slider with a mark at 0 %.
-    gd::fillRect(r, kSliderX, kSliderY - 3.0F, kSliderW, 6.0F, gd::kGrid);
-    gd::strokeRect(r, kSliderX, kSliderY - 3.0F, kSliderW, 6.0F, gd::kInk);
-    gd::fillRect(r, kSliderX + kSliderW / 2.0F - 1.0F, kSliderY - 10.0F, 2.0F, 20.0F, gd::kInk);
-    const float hx = kSliderX + kSliderW * static_cast<float>(pct + kMaxPercent) / static_cast<float>(2 * kMaxPercent);
-    gd::card(r, hx - 7.0F, kSliderY - 13.0F, 14.0F, 26.0F, app.sliderDrag ? gd::kTeal : gd::kWhite, gd::kInk);
+    const float t = static_cast<float>(pct + kMaxPercent) / static_cast<float>(2 * kMaxPercent);
+    gd::ui::drawSlider(r, kSliderX, kSliderY, kSliderW, t, {.held = app.sliderDrag});
+    if (pct != 0) gd::fillRect(r, kSliderX + kSliderW / 2.0F - 1.0F, kSliderY - 10.0F, 2.0F, 20.0F, gd::kInk);  // the knob covers the mark at 0 %
     app.hud.text(r, kSliderX - 4.0F, kSliderY + 18.0F, "-20%", gd::kMuted);
     app.hud.text(r, kSliderX + kSliderW / 2.0F - 5.0F, kSliderY + 18.0F, "0", gd::kMuted);
     app.hud.text(r, kSliderX + kSliderW - app.hud.width("+20%") + 4.0F, kSliderY + 18.0F, "+20%", gd::kMuted);
@@ -422,7 +420,11 @@ void sliderTo(App& app, float mouseX) {
     setPercent(app, static_cast<int>(std::lround(t * 2.0 * kMaxPercent - kMaxPercent)));
 }
 
-bool onSlider(float x, float y) { return x >= kSliderX - 12.0F && x <= kSliderX + kSliderW + 12.0F && y >= kSliderY - 18.0F && y <= kSliderY + 18.0F; }
+bool onSlider(float x, float y) {
+    const SDL_FPoint p{x, y};
+    const SDL_FRect hit = gd::ui::sliderHit(kSliderX, kSliderY, kSliderW);
+    return SDL_PointInRectFloat(&p, &hit);
+}
 
 }  // namespace
 

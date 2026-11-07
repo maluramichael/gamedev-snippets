@@ -103,7 +103,9 @@ void setNeed(App& app, int index, double value) {
     refresh(app);
 }
 
-SDL_FRect sliderRect(int i) { return SDL_FRect{kSliderX - 4.0F, kSliderTop + kSliderStep * static_cast<float>(i), kSliderW + 16.0F, 46.0F}; }
+float sliderCy(int i) { return kSliderTop + kSliderStep * static_cast<float>(i) + 32.0F; }
+
+SDL_FRect sliderRect(int i) { return gd::ui::sliderHit(kSliderX, sliderCy(i), kSliderW); }
 
 void layoutChips(App& app) {
     struct Def {
@@ -184,14 +186,15 @@ void drawSliders(App& app) {
         SDL_snprintf(num, sizeof num, "%.2f", value);
         app.hud.text(r, kSliderX + kSliderW - app.hud.width(num, gd::Hud::Style::Bold), y, num, urgent ? gd::kOrange : gd::kInk, gd::Hud::Style::Bold);
         if (urgent) app.hud.text(r, kSliderX + 80.0F, y, "URGENT", gd::kOrange);
-        const float ty = y + 28.0F;
-        gd::fillRect(r, kSliderX, ty, kSliderW, 8.0F, gd::kGrid);
-        gd::fillRect(r, kSliderX, ty, kSliderW * static_cast<float>(value), 8.0F, tone);
-        gd::strokeRect(r, kSliderX, ty, kSliderW, 8.0F, gd::kInk);
-        const float tx = kSliderX + kSliderW * static_cast<float>(pick::kCritical);
-        gd::fillRect(r, tx, ty - 5.0F, 2.0F, 18.0F, gd::kMuted);
+        const float cy = sliderCy(i);
         const float kx = kSliderX + kSliderW * static_cast<float>(value);
-        gd::card(r, kx - 6.0F, ty - 7.0F, 12.0F, 22.0F, app.dragging == i ? gd::kTeal : gd::kWhite, gd::kInk);
+        gd::ui::drawSlider(r, kSliderX, cy, kSliderW, static_cast<float>(value), {.held = app.dragging == i});
+        // The urgent fill stays orange; it stops at the knob so the knob is not painted over.
+        if (urgent) gd::fillRect(r, kSliderX, cy - gd::ui::kSliderTrackH / 2.0F, kx - gd::ui::kSliderKnobW / 2.0F - kSliderX, gd::ui::kSliderTrackH, tone);
+        // The critical mark sits on the track but never over the knob.
+        const float tx = kSliderX + kSliderW * static_cast<float>(pick::kCritical);
+        const bool underKnob = tx + 2.0F > kx - gd::ui::kSliderKnobW / 2.0F && tx < kx + gd::ui::kSliderKnobW / 2.0F + 4.0F;
+        if (!underKnob) gd::fillRect(r, tx, cy - 9.0F, 2.0F, 18.0F, gd::kMuted);
     }
 }
 

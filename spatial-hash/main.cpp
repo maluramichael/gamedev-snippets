@@ -98,7 +98,7 @@ struct App {
     long frames = 0;
 };
 
-SDL_FRect sliderRect() { return SDL_FRect{kTrackX - 8.0F, kRow2Y, kTrackW + 16.0F, kChipH}; }
+SDL_FRect sliderRect() { return gd::ui::sliderHit(kTrackX, kRow2Y + kChipH / 2.0F, kTrackW); }
 
 bool isOn(const App& app, Action a) {
     switch (a) {
@@ -333,11 +333,7 @@ void drawSlider(App& app) {
     const gd::Color ink = live ? gd::kInk : gd::kMuted;
     app.hud.text(r, 10.0F, kRow2Y + 4.0F, "cell size", ink, gd::Hud::Style::Bold);
     const float cy = kRow2Y + kChipH / 2.0F;
-    gd::fillRect(r, kTrackX, cy - 3.0F, kTrackW, 6.0F, gd::kGrid);
-    gd::strokeRect(r, kTrackX, cy - 3.0F, kTrackW, 6.0F, ink);
-    const float thumb = kTrackX + sh::tFromCell(app.cell) * kTrackW;
-    gd::fillRect(r, kTrackX, cy - 3.0F, thumb - kTrackX, 6.0F, live ? gd::kTeal : gd::kMuted);
-    gd::card(r, thumb - 6.0F, cy - 11.0F, 12.0F, 22.0F, live ? gd::kWhite : gd::kPaper, ink);
+    gd::ui::drawSlider(r, kTrackX, cy, kTrackW, sh::tFromCell(app.cell), {.held = app.sliderDrag, .dimmed = !live});
     app.hud.text(r, kTrackX + kTrackW + 14.0F, kRow2Y + 4.0F, std::to_string(app.cell) + " px", ink, gd::Hud::Style::Bold);
 }
 

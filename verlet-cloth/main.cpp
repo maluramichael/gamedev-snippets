@@ -170,7 +170,7 @@ bool active(const App& app, Action action) {
     return false;
 }
 
-SDL_FRect sliderHit(float trackX) { return SDL_FRect{trackX - 8.0F, kSliderY - 14.0F, kSliderW + 16.0F, 28.0F}; }
+SDL_FRect sliderHit(float trackX) { return gd::ui::sliderHit(trackX, kSliderY, kSliderW); }
 
 void setSlider(App& app, int which, float mouseX) {
     if (which == 0) {
@@ -311,11 +311,7 @@ void drawProbe(App& app, std::size_t index) {
 void drawSlider(App& app, int which, const char* label, float labelX, float trackX, float fraction, const char* valueText) {
     SDL_Renderer* r = app.renderer;
     app.hud.text(r, labelX, kSliderY - 11.0F, label, gd::kInk, gd::Hud::Style::Bold);
-    gd::fillRect(r, trackX, kSliderY - 2.0F, kSliderW, 4.0F, gd::kGrid);
-    gd::strokeRect(r, trackX, kSliderY - 2.0F, kSliderW, 4.0F, gd::kMuted);
-    gd::fillRect(r, trackX, kSliderY - 2.0F, kSliderW * fraction, 4.0F, gd::kTeal);
-    const bool held = app.dragSlider == which;
-    gd::card(r, trackX + kSliderW * fraction - 7.0F, kSliderY - 12.0F, 14.0F, 24.0F, held ? gd::kTeal : gd::kWhite, gd::kInk);
+    gd::ui::drawSlider(r, trackX, kSliderY, kSliderW, fraction, {.held = app.dragSlider == which});
     app.hud.text(r, trackX + kSliderW + 16.0F, kSliderY - 11.0F, valueText, gd::kInk);
 }
 

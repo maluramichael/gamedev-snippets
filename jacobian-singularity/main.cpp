@@ -49,6 +49,7 @@ constexpr float kPanelW = 324.0F;
 constexpr float kInnerX = kPanelX + 16.0F;
 constexpr float kInnerW = kPanelW - 32.0F;
 constexpr SDL_FRect kSliderTrack{kInnerX, 342.0F, kInnerW, 6.0F};
+constexpr float kSliderCenterY = 345.0F;  // vertical middle of the 6 px track rectangle
 constexpr gd::Color kInkSoft{17, 24, 39, 120};
 constexpr jac::Angles kStartPose{0.16, 0.06, -0.06};
 
@@ -369,10 +370,8 @@ void drawPanel(App& app, double sigmaMin, double peak, double dist, bool nearSin
     char text[24];
     formatValue(text, sizeof text, app.lambda);
     app.hud.text(r, kInnerX + kInnerW - app.hud.width(text, gd::Hud::Style::Bold), 314.0F, text, sliderInk, gd::Hud::Style::Bold);
-    gd::fillRect(r, kSliderTrack.x, kSliderTrack.y, kSliderTrack.w, kSliderTrack.h, gd::kGrid);
-    gd::strokeRect(r, kSliderTrack.x, kSliderTrack.y, kSliderTrack.w, kSliderTrack.h, sliderInk);
     const float hx = sliderFromLambda(app.lambda);
-    gd::card(r, hx - 6.0F, kSliderTrack.y - 8.0F, 12.0F, 22.0F, dampedOn ? gd::kTeal : gd::kWhite, sliderInk);
+    gd::ui::drawSlider(r, kSliderTrack.x, kSliderCenterY, kSliderTrack.w, (hx - kSliderTrack.x) / kSliderTrack.w, {.held = app.draggingSlider, .dimmed = !dampedOn});
     app.hud.text(r, kInnerX, 358.0F, dampedOn ? "step <= error / (2 lambda)" : "lambda: method 3 only", gd::kMuted);
 
     // State.
@@ -467,7 +466,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                     return SDL_APP_CONTINUE;
                 }
             }
-            const SDL_FRect grab{kSliderTrack.x - 10.0F, kSliderTrack.y - 12.0F, kSliderTrack.w + 20.0F, kSliderTrack.h + 24.0F};
+            const SDL_FRect grab = gd::ui::sliderHit(kSliderTrack.x, kSliderCenterY, kSliderTrack.w);
             if (SDL_PointInRectFloat(&p, &grab)) {
                 app.draggingSlider = true;
                 setLambda(app, lambdaFromSlider(p.x));

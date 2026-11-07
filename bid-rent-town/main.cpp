@@ -167,10 +167,10 @@ void setSliderFromMouse(App& app, std::size_t i, float x) {
 }
 
 std::optional<std::size_t> sliderAt(float x, float y) {
-    if (x < kPanelX - 8.0F || x > kPanelX + kPanelW + 8.0F) return std::nullopt;
+    const SDL_FPoint p{x, y};
     for (std::size_t i = 0; i < kSliders.size(); ++i) {
-        const float ty = sliderTrackY(i);
-        if (y >= ty - 14.0F && y <= ty + 12.0F) return i;
+        const SDL_FRect hit = gd::ui::sliderHit(kPanelX, sliderTrackY(i), kPanelW);
+        if (SDL_PointInRectFloat(&p, &hit)) return i;
     }
     return std::nullopt;
 }
@@ -367,10 +367,9 @@ void drawSliders(App& app) {
         char v[16];
         SDL_snprintf(v, sizeof v, s.decimals >= 2 ? "%.2f" : "%.1f", app.params.*(s.field));
         textRight(app, kPanelX + kPanelW, top, v, dim ? gd::kMuted : gd::kInk, gd::Hud::Style::Bold);
-        gd::fillRect(r, kPanelX, ty - 2.0F, kPanelW, 4.0F, dim ? gd::kGrid : gd::kInk);
         const auto kx = static_cast<float>(brt::xAtValue(app.params.*(s.field), static_cast<double>(kPanelX), static_cast<double>(kPanelW), s.lo, s.hi));
         const bool grabbed = app.activeSlider && *app.activeSlider == i;
-        gd::card(r, kx - 6.0F, ty - 9.0F, 12.0F, 18.0F, grabbed ? gd::kTeal : gd::kWhite, dim ? gd::kMuted : gd::kInk);
+        gd::ui::drawSlider(r, kPanelX, ty, kPanelW, (kx - kPanelX) / kPanelW, {.held = grabbed, .dimmed = dim});
     }
 }
 

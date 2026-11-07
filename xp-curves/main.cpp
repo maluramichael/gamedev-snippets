@@ -223,7 +223,8 @@ Drag sliderAt(const App& app, SDL_FPoint p) {
     for (const Drag d : {Drag::A, Drag::B, Drag::Rate}) {
         const int row = d == Drag::A ? 0 : d == Drag::B ? 1 : 2;
         const float y = sliderTrackY(row);
-        if (sliderUsed(app, d) && p.x >= kSliderX - 8.0F && p.x <= kSliderX + kSliderW + 8.0F && p.y >= y - 14.0F && p.y <= y + 14.0F) return d;
+        const SDL_FRect hit = gd::ui::sliderHit(kSliderX, y + 0.5F, kSliderW);
+        if (sliderUsed(app, d) && SDL_PointInRectFloat(&p, &hit)) return d;
     }
     return Drag::None;
 }
@@ -405,12 +406,7 @@ void drawSlider(App& app, int row, Drag d, const char* label, const std::string&
     const gd::Color text = used ? gd::kInk : gd::kMuted;
     app.hud.text(r, kSliderX, ty - 28.0F, label, text, gd::Hud::Style::Bold);
     app.hud.text(r, kSliderX + kSliderW - app.hud.width(value, gd::Hud::Style::Bold), ty - 28.0F, value, used ? gd::kTealDark : gd::kMuted, gd::Hud::Style::Bold);
-    gd::fillRect(r, kSliderX, ty - 2.0F, kSliderW, 5.0F, used ? gd::Color{17, 24, 39, 60} : gd::Color{17, 24, 39, 25});
-    if (!used) return;
-    const float hx = kSliderX + static_cast<float>(sliderFraction(app, d)) * kSliderW;
-    gd::fillRect(r, kSliderX, ty - 2.0F, hx - kSliderX, 5.0F, gd::kTeal);
-    const bool held = app.drag == d;
-    gd::card(r, hx - 6.0F, ty - 10.0F, 12.0F, 20.0F, held ? gd::kOrange : gd::kTeal, gd::kInk);
+    gd::ui::drawSlider(r, kSliderX, ty + 0.5F, kSliderW, used ? static_cast<float>(sliderFraction(app, d)) : 0.0F, {.held = app.drag == d, .dimmed = !used});
 }
 
 void drawPanel(App& app, int level, double progress) {

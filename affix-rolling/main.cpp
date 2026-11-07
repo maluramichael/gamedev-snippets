@@ -24,6 +24,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -318,11 +319,8 @@ void drawChips(App& app) {
 void drawSlider(App& app) {
     SDL_Renderer* r = app.renderer;
     app.hud.text(r, 540.0F, kSliderY - 11.0F, "ilvl", gd::kInk, gd::Hud::Style::Bold);
-    gd::fillRect(r, kSliderX0, kSliderY - 2.0F, kSliderX1 - kSliderX0, 4.0F, gd::kGrid);
-    gd::strokeRect(r, kSliderX0, kSliderY - 2.0F, kSliderX1 - kSliderX0, 4.0F, gd::kInk);
     const auto x = static_cast<float>(ar::xFromLevel(app.item.level, static_cast<double>(kSliderX0), static_cast<double>(kSliderX1)));
-    gd::fillRect(r, kSliderX0, kSliderY - 2.0F, x - kSliderX0, 4.0F, gd::kTeal);
-    gd::card(r, x - 6.0F, kSliderY - 10.0F, 12.0F, 20.0F, app.dragging ? gd::kOrange : gd::kWhite, gd::kInk);
+    gd::ui::drawSlider(r, kSliderX0, kSliderY, kSliderX1 - kSliderX0, (x - kSliderX0) / (kSliderX1 - kSliderX0), {.held = app.dragging});
     app.hud.text(r, kSliderX1 + 14.0F, kSliderY - 11.0F, std::to_string(app.item.level), gd::kInk, gd::Hud::Style::Bold);
 }
 
@@ -544,7 +542,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                     return SDL_APP_CONTINUE;
                 }
             }
-            const SDL_FRect track{kSliderX0 - 14.0F, kRow1Y, kSliderX1 - kSliderX0 + 28.0F, kChipH};
+            const SDL_FRect track = gd::ui::sliderHit(kSliderX0, kSliderY, kSliderX1 - kSliderX0);
             if (SDL_PointInRectFloat(&p, &track)) {
                 app.dragging = true;
                 setLevelFromMouse(app, p.x);

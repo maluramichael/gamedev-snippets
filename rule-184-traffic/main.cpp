@@ -147,7 +147,11 @@ void setSliderTo(App& app, float mouseX) {
     setCars(app, static_cast<std::size_t>(std::lround(d * static_cast<double>(kCells))));
 }
 
-bool onSlider(float x, float y) { return x >= kTrackX - 10.0F && x <= kTrackX + kTrackW + 10.0F && y >= kTrackCy - 12.0F && y <= kTrackCy + 12.0F; }
+bool onSlider(float x, float y) {
+    const SDL_FPoint p{x, y};
+    const SDL_FRect hit = gd::ui::sliderHit(kTrackX, kTrackCy, kTrackW);
+    return SDL_PointInRectFloat(&p, &hit);
+}
 
 /// Column of the road under the mouse, or -1 when the mouse is not over the picture or the road strip.
 int hoverColumn(const App& app) {
@@ -272,11 +276,10 @@ void drawSlider(App& app) {
     const double span = kDensityHi - kDensityLo;
     const double t = std::clamp((density(app) - kDensityLo) / span, 0.0, 1.0);
     const float knobX = kTrackX + static_cast<float>(t) * kTrackW;
-    gd::fillRect(r, kTrackX, kTrackCy - 2.0F, kTrackW, 4.0F, gd::kGrid);
-    gd::fillRect(r, kTrackX, kTrackCy - 2.0F, knobX - kTrackX, 4.0F, gd::kTeal);
+    gd::ui::drawSlider(r, kTrackX, kTrackCy, kTrackW, static_cast<float>(t), {.held = app.dragSlider});
     const float half = kTrackX + static_cast<float>((0.5 - kDensityLo) / span) * kTrackW;
-    gd::fillRect(r, half - 1.0F, kTrackCy - 9.0F, 2.0F, 18.0F, gd::kOrange);  // one half: where the jams stop dissolving
-    gd::card(r, knobX - 6.0F, kTrackCy - 9.0F, 12.0F, 18.0F, app.dragSlider ? gd::kTeal : gd::kWhite, gd::kInk);
+    // One half: where the jams stop dissolving. The knob covers the mark when it sits on it.
+    if (std::fabs(knobX - half) > gd::ui::kSliderKnobW / 2.0F + 1.0F) gd::fillRect(r, half - 1.0F, kTrackCy - 9.0F, 2.0F, 18.0F, gd::kOrange);
     char value[16];
     SDL_snprintf(value, sizeof value, "%.2f", density(app));
     app.hud.text(r, kTrackX + kTrackW + 16.0F, 354.0F, value, gd::kTealDark, gd::Hud::Style::Bold);

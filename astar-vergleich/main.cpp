@@ -344,12 +344,12 @@ void drawControls(App& app) {
     const bool live = app.algo == pf::Algo::AStar;
     const SDL_FRect t = app.sliderTrack;
     app.hud.text(r, t.x - 14.0F - app.hud.width("Weight"), t.y - 7.0F, "Weight", live ? gd::kInk : gd::kMuted, gd::Hud::Style::Bold);
-    gd::fillRect(r, t.x, t.y, t.w, t.h, gd::kGrid);
-    gd::strokeRect(r, t.x, t.y, t.w, t.h, live ? gd::kInk : gd::kMuted);
-    const float tickX = t.x + static_cast<float>(pf::tFromWeight(1.0)) * t.w;
-    gd::fillRect(r, tickX - 1.0F, t.y - 5.0F, 3.0F, t.h + 10.0F, gd::kTeal);  // 1.0 is plain A*
+    const float cy = t.y + t.h / 2.0F;
     const float thumbX = t.x + static_cast<float>(pf::tFromWeight(app.weight)) * t.w;
-    gd::card(r, thumbX - 6.0F, t.y - 8.0F, 12.0F, t.h + 16.0F, live ? gd::kOrange : gd::kMuted, gd::kInk);
+    gd::ui::drawSlider(r, t.x, cy, t.w, static_cast<float>(pf::tFromWeight(app.weight)), {.held = app.drag == Drag::Slider, .dimmed = !live});
+    const float tickX = t.x + static_cast<float>(pf::tFromWeight(1.0)) * t.w;
+    // 1.0 is plain A*. The knob covers the mark when it sits on it.
+    if (std::fabs(thumbX - tickX) > gd::ui::kSliderKnobW / 2.0F + 1.0F) gd::fillRect(r, tickX - 1.0F, cy - 9.0F, 3.0F, 18.0F, gd::kTealDark);
     char value[16];
     SDL_snprintf(value, sizeof value, "%.1f", app.weight);
     app.hud.text(r, t.x + t.w + 16.0F, t.y - 7.0F, value, live ? gd::kInk : gd::kMuted, gd::Hud::Style::Bold);
@@ -433,7 +433,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                         return SDL_APP_CONTINUE;
                     }
                 }
-                const SDL_FRect grab{app.sliderTrack.x - 10.0F, app.sliderTrack.y - 10.0F, app.sliderTrack.w + 20.0F, app.sliderTrack.h + 20.0F};
+                const SDL_FRect grab = gd::ui::sliderHit(app.sliderTrack.x, app.sliderTrack.y + app.sliderTrack.h / 2.0F, app.sliderTrack.w);
                 if (SDL_PointInRectFloat(&p, &grab)) {
                     app.drag = Drag::Slider;
                     dragSlider(app, p.x);

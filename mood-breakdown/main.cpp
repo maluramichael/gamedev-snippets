@@ -46,6 +46,7 @@ constexpr std::array<float, 3> kChipRows{400.0F, 442.0F, 484.0F};
 constexpr float kSliderX = 170.0F;
 constexpr float kSliderW = 160.0F;
 constexpr float kSliderY = 504.0F;
+constexpr float kSliderCy = kSliderY + 3.0F;
 constexpr double kBaseMin = 10.0;
 constexpr double kBaseMax = 60.0;
 
@@ -325,15 +326,13 @@ void drawScene(App& app) {
     char base[32];
     SDL_snprintf(base, sizeof base, "Base mood %d", rounded(sim.base));
     app.hud.text(r, 40.0F, 490.0F, base, gd::kInk, gd::Hud::Style::Bold);
-    gd::fillRect(r, kSliderX, kSliderY, kSliderW, 6.0F, gd::kWhite);
-    gd::strokeRect(r, kSliderX, kSliderY, kSliderW, 6.0F, gd::kInk);
-    const float knobX = kSliderX + kSliderW * static_cast<float>((sim.base - kBaseMin) / (kBaseMax - kBaseMin));
-    gd::card(r, knobX - 7.0F, kSliderY - 9.0F, 14.0F, 24.0F, app.draggingBase ? gd::kTeal : gd::kWhite, gd::kInk);
+    const auto t = static_cast<float>((sim.base - kBaseMin) / (kBaseMax - kBaseMin));
+    gd::ui::drawSlider(r, kSliderX, kSliderCy, kSliderW, t, {.held = app.draggingBase});
 }
 
 double baseFromX(float x) { return kBaseMin + static_cast<double>((x - kSliderX) / kSliderW) * (kBaseMax - kBaseMin); }
 
-bool onSlider(const SDL_FPoint& p) { return p.x >= kSliderX - 12.0F && p.x <= kSliderX + kSliderW + 12.0F && p.y >= kSliderY - 16.0F && p.y <= kSliderY + 22.0F; }
+bool onSlider(const SDL_FPoint& p) { return gd::ui::inside(p, gd::ui::sliderHit(kSliderX, kSliderCy, kSliderW)); }
 
 void simulate(App& app, double realSeconds) {
     if (app.paused) return;

@@ -37,6 +37,9 @@ constexpr float kPanelX = 688.0F;
 constexpr float kPanelW = 248.0F;
 constexpr float kTrackX = 696.0F;
 constexpr float kTrackW = 232.0F;
+constexpr float kThresholdY = 238.0F;
+constexpr float kSeaY = 290.0F;
+constexpr float kTrackOffset = 29.0F;  // track center below the slider's label row
 constexpr float kChipY = 484.0F;
 constexpr float kChipH = 34.0F;
 constexpr unsigned kStartSeed = 7;
@@ -280,12 +283,7 @@ void drawSlider(App& app, float y, const char* label, const char* value, double 
     SDL_Renderer* r = app.renderer;
     app.hud.text(r, kPanelX + 4.0F, y, label, gd::kInk, gd::Hud::Style::Bold);
     app.hud.text(r, kPanelX + kPanelW - 4.0F - app.hud.width(value, gd::Hud::Style::Bold), y, value, gd::kTealDark, gd::Hud::Style::Bold);
-    const float ty = y + 29.0F;
-    const auto knobX = kTrackX + kTrackW * static_cast<float>(std::clamp(t, 0.0, 1.0));
-    gd::fillRect(r, kTrackX, ty - 2.0F, kTrackW, 4.0F, gd::kGrid);
-    gd::strokeRect(r, kTrackX, ty - 2.0F, kTrackW, 4.0F, gd::kMuted);
-    gd::fillRect(r, kTrackX, ty - 2.0F, knobX - kTrackX, 4.0F, gd::kTeal);
-    gd::card(r, knobX - 6.0F, ty - 9.0F, 12.0F, 18.0F, held ? gd::kTeal : gd::kWhite, gd::kInk);
+    gd::ui::drawSlider(r, kTrackX, y + kTrackOffset, kTrackW, static_cast<float>(std::clamp(t, 0.0, 1.0)), {.held = held});
 }
 
 void statRow(App& app, float y, const char* label, const char* value, gd::Color color) {
@@ -355,9 +353,9 @@ void drawScene(App& app) {
 
     // Sliders.
     SDL_snprintf(buf, sizeof buf, "%d cells", app.threshold);
-    drawSlider(app, 238.0F, "Threshold", buf, rv::tFromThreshold(app.threshold), app.drag == Drag::Threshold);
+    drawSlider(app, kThresholdY, "Threshold", buf, rv::tFromThreshold(app.threshold), app.drag == Drag::Threshold);
     SDL_snprintf(buf, sizeof buf, "%.2f", app.sea);
-    drawSlider(app, 290.0F, "Sea level", buf, (app.sea - rv::kSeaMin) / (rv::kSeaMax - rv::kSeaMin), app.drag == Drag::Sea);
+    drawSlider(app, kSeaY, "Sea level", buf, (app.sea - rv::kSeaMin) / (rv::kSeaMax - rv::kSeaMin), app.drag == Drag::Sea);
 
     // Legend.
     const float ly = 350.0F;
@@ -378,8 +376,6 @@ void drawScene(App& app) {
         gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
     }
 }
-
-bool inRect(float x, float y, float rx, float ry, float rw, float rh) { return x >= rx && x < rx + rw && y >= ry && y < ry + rh; }
 
 }  // namespace
 
@@ -445,10 +441,10 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
                     return SDL_APP_CONTINUE;
                 }
             }
-            if (inRect(mx, my, kPanelX, 236.0F, kPanelW, 46.0F)) {
+            if (gd::ui::inside(p, gd::ui::sliderHit(kTrackX, kThresholdY + kTrackOffset, kTrackW))) {
                 app.drag = Drag::Threshold;
                 sliderFromMouse(app, mx);
-            } else if (inRect(mx, my, kPanelX, 288.0F, kPanelW, 46.0F)) {
+            } else if (gd::ui::inside(p, gd::ui::sliderHit(kTrackX, kSeaY + kTrackOffset, kTrackW))) {
                 app.drag = Drag::Sea;
                 sliderFromMouse(app, mx);
             }

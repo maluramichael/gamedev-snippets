@@ -154,6 +154,52 @@ void testChipLook() {
     assert(sameLook(gd::ui::chipLook({.edge = gd::kOrange, .ink = gd::kTealDark}), gd::kWhite, gd::kOrange, gd::kTealDark));
 }
 
+void testSlider() {
+    Canvas cv;
+    const float x = 20.0F, cy = 40.0F, w = 100.0F;
+    cv.clear();
+    gd::ui::drawSlider(cv.renderer, x, cy, w, 0.5F);
+    SDL_Color p = cv.at(30, 40);  // left of the knob, inside the filled part of the track
+    assert(sameColor(p.r, p.g, p.b, gd::kTeal));
+    p = cv.at(100, 40);  // right of the knob, empty part
+    assert(sameColor(p.r, p.g, p.b, gd::kGrid));
+    p = cv.at(70, 33);  // inside the knob (center x 70), off the track
+    assert(sameColor(p.r, p.g, p.b, gd::kWhite));
+    p = cv.at(70, 28 + 0);  // the knob's top edge row (cy - 12 = 28) is the ink edge
+    assert(sameColor(p.r, p.g, p.b, gd::kInk));
+
+    cv.clear();
+    gd::ui::drawSlider(cv.renderer, x, cy, w, 0.5F, {.held = true});
+    p = cv.at(70, 33);
+    assert(sameColor(p.r, p.g, p.b, gd::kTeal));
+
+    cv.clear();
+    gd::ui::drawSlider(cv.renderer, x, cy, w, 0.5F, {.held = true, .heldFill = gd::kOrange});
+    p = cv.at(70, 33);
+    assert(sameColor(p.r, p.g, p.b, gd::kOrange));
+
+    cv.clear();
+    gd::ui::drawSlider(cv.renderer, x, cy, w, 0.5F, {.dimmed = true});
+    p = cv.at(30, 40);
+    assert(sameColor(p.r, p.g, p.b, gd::kGrid));  // no teal fill when dimmed
+    p = cv.at(70, 28);
+    assert(sameColor(p.r, p.g, p.b, gd::kMuted));
+
+    // A value outside 0..1 is clamped: the knob stays on the track and nothing is drawn outside it.
+    cv.clear();
+    gd::ui::drawSlider(cv.renderer, x, cy, w, 2.0F);
+    p = cv.at(static_cast<int>(x + w) + 20, 33);
+    assert(sameColor(p.r, p.g, p.b, gd::Color{255, 0, 255}));
+    cv.clear();
+    gd::ui::drawSlider(cv.renderer, x, cy, w, -1.0F);
+    p = cv.at(static_cast<int>(x) - 20, 33);
+    assert(sameColor(p.r, p.g, p.b, gd::Color{255, 0, 255}));
+
+    const SDL_FRect hit = gd::ui::sliderHit(x, cy, w);
+    assert(gd::ui::inside({x - 5.0F, cy}, hit) && gd::ui::inside({x + w + 5.0F, cy}, hit));
+    assert(!gd::ui::inside({x - 20.0F, cy}, hit) && !gd::ui::inside({x + 50.0F, cy + 30.0F}, hit));
+}
+
 void testChipRowExposesTheCursor() {
     gd::ui::ChipRow row(16.0F, 0.0F, 30.0F);
     assert(near(row.x(), 16.0F));
@@ -208,6 +254,7 @@ int main() {
     testChipColors();
     testChipColorOverrides();
     testChipLook();
+    testSlider();
     testChipRowExposesTheCursor();
     testChipLabelIsCenteredAndInsideTheChip();
     testChipRowAddUsesLabelWidth();
