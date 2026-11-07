@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -175,17 +176,15 @@ bool active(const App& app, const Chip& chip) {
 }
 
 void layoutChips(App& app) {
-    float x = 78.0F;
+    gd::ui::ChipRow rods(78.0F, kRowY, kRowH);
     for (std::size_t i = 0; i < jl::kLinks.size(); ++i) {
-        app.chips.push_back({Action::SelectRod, static_cast<int>(i), std::string(1, jl::kLinks[i].name), SDL_FRect{x, kRowY, 34.0F, kRowH}});
-        x += 40.0F;
+        app.chips.push_back({Action::SelectRod, static_cast<int>(i), std::string(1, jl::kLinks[i].name), rods.place(34.0F)});
+        rods.gap(6.0F);
     }
-    x = 40.0F;
-    app.chips.push_back({Action::Pause, 0, "", SDL_FRect{x, kRow2Y, 130.0F, kRow2H}});
-    x += 130.0F + 12.0F;
-    app.chips.push_back({Action::Sides, 0, "", SDL_FRect{x, kRow2Y, 226.0F, kRow2H}});
-    x += 226.0F + 12.0F;
-    app.chips.push_back({Action::Reset, 0, "R Reset rods", SDL_FRect{x, kRow2Y, 144.0F, kRow2H}});
+    gd::ui::ChipRow actions(40.0F, kRow2Y, kRow2H);
+    app.chips.push_back({Action::Pause, 0, "", actions.place(130.0F)});
+    app.chips.push_back({Action::Sides, 0, "", actions.gap(12.0F).place(226.0F)});
+    app.chips.push_back({Action::Reset, 0, "R Reset rods", actions.gap(12.0F).place(144.0F)});
 }
 
 std::string chipLabel(const App& app, const Chip& chip) {
@@ -466,7 +465,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action, c.value);
                     return SDL_APP_CONTINUE;
                 }

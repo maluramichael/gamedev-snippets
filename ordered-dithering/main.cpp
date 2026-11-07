@@ -20,6 +20,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -119,13 +120,14 @@ void layoutChips(App& app) {
                                     {Kind::Space, 0, "S sRGB", 1, 74.0F},
                                     {Kind::Space, 1, "L Linear", 1, 8.0F}}};
     const std::array<float, 2> rowY{458.0F, 496.0F};
-    std::array<float, 2> x{124.0F, 124.0F};
+    gd::ui::ChipRow row(124.0F, rowY[0], kChipH);
+    int current = 0;
     for (const Def& d : defs) {
-        const auto row = static_cast<std::size_t>(d.row);
-        x[row] += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.kind, d.value, d.label, SDL_FRect{x[row], rowY[row], w, kChipH}});
-        x[row] += w;
+        if (d.row != current) {
+            current = d.row;
+            row.newRow(rowY[static_cast<std::size_t>(d.row)]);
+        }
+        app.chips.push_back({d.kind, d.value, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -319,9 +321,13 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         if (c.kind == Kind::Space && c.value == 0) app.hud.text(r, c.rect.x - 74.0F + 14.0F, 501.0F, "SPACE", gd::kInk, gd::Hud::Style::Bold);
         const bool on = active(app, c);
-        const gd::Color fill = !on ? gd::kWhite : (c.kind == Kind::Space && c.value == 0) ? gd::kOrange : gd::kTeal;
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        if (on && c.kind == Kind::Space && c.value == 0) {
+            // The selected sRGB chip is orange (the "wrong" space), which drawChip has no state for.
+            gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, gd::kOrange, gd::kInk);
+            app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, gd::kWhite, gd::Hud::Style::Bold);
+        } else {
+            gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = on});
+        }
     }
 }
 
@@ -377,7 +383,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             pointAt(app, p.x, p.y);  // a tap on the image moves the split too (touch has no hover)
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect) && !apply(app, c.kind, c.value)) return SDL_APP_FAILURE;
+                if (gd::ui::inside(p, c.rect) && !apply(app, c.kind, c.value)) return SDL_APP_FAILURE;
             }
             break;
         }

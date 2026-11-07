@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -126,13 +127,8 @@ void layoutChips(App& app) {
                                    {Action::More, "+", 6.0F, nullptr},
                                    {Action::ClearWalls, "C Clear", 20.0F, "WALLS"},
                                    {Action::Reset, "R Reset", 6.0F, nullptr}}};
-    float x = 24.0F;
-    for (const Def& d : defs) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 20.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, kChipY, w, kChipH}, d.group});
-        x += w;
-    }
+    gd::ui::ChipRow row(24.0F, kChipY, kChipH, 20.0F);
+    for (const Def& d : defs) app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label), d.group});
 }
 
 void resetMap(App& app) {
@@ -435,9 +431,7 @@ void drawScene(App& app) {
     app.hud.text(r, 24.0F, 440.0F, "drag: paint walls   drag the unit (or right click): move it   + -: size", gd::kMuted);
     for (const Chip& c : app.chips) {
         if (c.group != nullptr) app.hud.text(r, c.rect.x, kChipY - 20.0F, c.group, gd::kMuted);
-        const bool on = active(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
     }
 }
 
@@ -503,7 +497,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             bool onChip = false;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     onChip = true;
                     break;

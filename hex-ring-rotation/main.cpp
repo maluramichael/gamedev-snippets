@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -227,15 +228,12 @@ void layoutChips(App& app) {
                                     {Action::MirS, "6 Mirror s", 8.0F, rowB},
                                     {Action::Naive, "N Naive", 24.0F, rowB},
                                     {Action::Reset, "0 Reset", 8.0F, rowB}}};
-    float x = 40.0F;
-    float lastY = 0.0F;
+    float lastY = rowA;
+    gd::ui::ChipRow row(40.0F, lastY, kChipH, 20.0F);
     for (const Def& d : defs) {
-        if (d.y != lastY) x = 40.0F;
+        if (d.y != lastY) row.newRow(d.y);
         lastY = d.y;
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 20.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, d.y, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -557,7 +555,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouseInside = true;
             bool onChip = false;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     onChip = true;
                     break;

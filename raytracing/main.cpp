@@ -28,6 +28,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -207,13 +208,6 @@ void drawStats(App& app) {
     gd::strokeRect(r, x + 12.0F, barY, barW, 12.0F, gd::kInk);
 }
 
-void drawChip(App& app, const SDL_FRect& c, const char* label, bool active) {
-    SDL_Renderer* r = app.renderer;
-    gd::card(r, c.x, c.y, c.w, c.h, active ? gd::kTeal : gd::kWhite, gd::kInk);
-    app.hud.text(r, c.x + (c.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.y + 6.0F, label, active ? gd::kWhite : gd::kInk,
-                 gd::Hud::Style::Bold);
-}
-
 void drawView(App& app) {
     SDL_Renderer* r = app.renderer;
     gd::card(r, kView.x, kView.y, kView.w, kView.h, gd::kWhite, gd::kInk);
@@ -288,14 +282,14 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
         const SDL_FPoint p{event->button.x, event->button.y};
         for (int i = 0; i < 3; ++i) {
             const SDL_FRect c = resChip(i);
-            if (SDL_PointInRectFloat(&p, &c) && i != app.resolution && !setResolution(app, i)) return SDL_APP_FAILURE;
+            if (gd::ui::inside(p, c) && i != app.resolution && !setResolution(app, i)) return SDL_APP_FAILURE;
         }
         const SDL_FRect shadows = shadowChip();
         const SDL_FRect reflections = reflectChip();
-        if (SDL_PointInRectFloat(&p, &shadows)) {
+        if (gd::ui::inside(p, shadows)) {
             toggleOption(app, app.options.shadows);
         }
-        if (SDL_PointInRectFloat(&p, &reflections)) {
+        if (gd::ui::inside(p, reflections)) {
             toggleOption(app, app.options.reflections);
         }
         setLightFromMouse(app, p.x, p.y);  // a tap on the image also moves the light (touch screens have no hover)
@@ -325,10 +319,10 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     drawStats(app);
 
     app.hud.text(r, 30.0F, 432.0F, "resolution:", gd::kMuted);
-    for (int i = 0; i < 3; ++i) drawChip(app, resChip(i), kResolutions[static_cast<std::size_t>(i)].label, i == app.resolution);
+    for (int i = 0; i < 3; ++i) gd::ui::drawChip(r, app.hud, resChip(i), kResolutions[static_cast<std::size_t>(i)].label, {.on = i == app.resolution});
     app.hud.text(r, 30.0F, 474.0F, "features:", gd::kMuted);
-    drawChip(app, shadowChip(), app.options.shadows ? "[x] shadows" : "[ ] shadows", app.options.shadows);
-    drawChip(app, reflectChip(), app.options.reflections ? "[x] reflections" : "[ ] reflections", app.options.reflections);
+    gd::ui::drawChip(r, app.hud, shadowChip(), app.options.shadows ? "[x] shadows" : "[ ] shadows", {.on = app.options.shadows});
+    gd::ui::drawChip(r, app.hud, reflectChip(), app.options.reflections ? "[x] reflections" : "[ ] reflections", {.on = app.options.reflections});
     app.hud.text(r, 30.0F, 512.0F, "mouse: light    keys: 1 2 3 resolution    S shadows    R reflections", gd::kMuted);
     SDL_RenderPresent(r);
 

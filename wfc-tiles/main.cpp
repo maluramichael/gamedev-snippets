@@ -28,6 +28,7 @@
 #include "art.hpp"
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -157,12 +158,10 @@ struct Def {
 };
 
 void layoutRow(App& app, const std::vector<Def>& defs, float y) {
-    float x = kFieldX;
+    gd::ui::ChipRow row(kFieldX, y, kChipH);
     for (const Def& d : defs) {
-        x += d.gapBefore;
         const float w = std::max(app.hud.width(d.a, gd::Hud::Style::Bold), app.hud.width(d.b, gd::Hud::Style::Bold)) + 16.0F;
-        app.chips.push_back({d.action, d.a, d.b, SDL_FRect{x, y, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.a, d.b, row.gap(d.gapBefore).place(w)});
     }
 }
 
@@ -519,7 +518,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.mouse = p;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

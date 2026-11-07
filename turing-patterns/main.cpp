@@ -27,6 +27,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -116,27 +117,25 @@ void layoutChips(App& app) {
         bool naive;
     };
     const float bottom = 492.0F;
-    float x = 24.0F;
-    auto add = [&app](Action a, const char* label, float cx, float cy, bool naive) {
-        const float w = app.hud.width(label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({a, label, SDL_FRect{cx, cy, w, kChipH}, naive});
-        return cx + w;
+    auto add = [&app](gd::ui::ChipRow& row, float gapBefore, Action a, const char* label, bool naive) {
+        app.chips.push_back({a, label, row.gap(gapBefore).add(app.hud, label), naive});
     };
-    x = add(Action::Preset0, "1 Spots", x, bottom, false) + 8.0F;
-    x = add(Action::Preset1, "2 Stripes", x, bottom, false) + 8.0F;
-    x = add(Action::Preset2, "3 Coral", x, bottom, false) + 8.0F;
-    x = add(Action::Preset3, "4 Mitosis", x, bottom, false) + 20.0F;
-    x = add(Action::Reseed, "R Reseed", x, bottom, false) + 8.0F;
-    x = add(Action::Pause, "Space Pause", x, bottom, false) + 20.0F;
-    x = add(Action::Speed0, "1x", x, bottom, false) + 8.0F;
-    x = add(Action::Speed1, "3x", x, bottom, false) + 8.0F;
-    add(Action::Speed2, "9x", x, bottom, false);
-    x = kPanelX;
-    x = add(Action::Buffered, "Buffered", x, 366.0F, false) + 8.0F;
-    add(Action::InPlace, "In place", x, 366.0F, true);
-    x = kPanelX;
-    x = add(Action::DtGood, "dt 1.0", x, 430.0F, false) + 8.0F;
-    add(Action::DtBad, "dt 1.5", x, 430.0F, true);
+    gd::ui::ChipRow bottomRow(24.0F, bottom, kChipH);
+    add(bottomRow, 0.0F, Action::Preset0, "1 Spots", false);
+    add(bottomRow, 8.0F, Action::Preset1, "2 Stripes", false);
+    add(bottomRow, 8.0F, Action::Preset2, "3 Coral", false);
+    add(bottomRow, 8.0F, Action::Preset3, "4 Mitosis", false);
+    add(bottomRow, 20.0F, Action::Reseed, "R Reseed", false);
+    add(bottomRow, 8.0F, Action::Pause, "Space Pause", false);
+    add(bottomRow, 20.0F, Action::Speed0, "1x", false);
+    add(bottomRow, 8.0F, Action::Speed1, "3x", false);
+    add(bottomRow, 8.0F, Action::Speed2, "9x", false);
+    gd::ui::ChipRow updateRow(kPanelX, 366.0F, kChipH);
+    add(updateRow, 0.0F, Action::Buffered, "Buffered", false);
+    add(updateRow, 8.0F, Action::InPlace, "In place", true);
+    gd::ui::ChipRow stepRow(kPanelX, 430.0F, kChipH);
+    add(stepRow, 0.0F, Action::DtGood, "dt 1.0", false);
+    add(stepRow, 8.0F, Action::DtBad, "dt 1.5", true);
 }
 
 bool active(const App& app, Action action) {
@@ -420,7 +419,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             bool onChip = false;
             if (event->button.button == SDL_BUTTON_LEFT) {
                 for (const Chip& c : app.chips) {
-                    if (SDL_PointInRectFloat(&p, &c.rect)) {
+                    if (gd::ui::inside(p, c.rect)) {
                         apply(app, c.action);
                         onChip = true;
                         break;

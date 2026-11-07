@@ -24,6 +24,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -99,11 +100,10 @@ void restartGame(App& app) {
 
 void layoutChips(App& app) {
     auto row = [&](float y, float x, auto&& build) {
+        gd::ui::ChipRow chips(x, y, kChipH, 20.0F);
         build([&](Action action, int value, std::string label, float gapBefore) {
-            x += gapBefore;
-            const float w = app.hud.width(label, gd::Hud::Style::Bold) + 20.0F;
-            app.chips.push_back({action, value, std::move(label), SDL_FRect{x, y, w, kChipH}});
-            x += w;
+            const SDL_FRect rect = chips.gap(gapBefore).add(app.hud, label);
+            app.chips.push_back({action, value, std::move(label), rect});
         });
     };
     row(38.0F, 12.0F, [](auto add) {
@@ -493,7 +493,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.mouse = p;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c);
                     return SDL_APP_CONTINUE;
                 }

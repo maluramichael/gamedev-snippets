@@ -20,6 +20,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -161,13 +162,15 @@ void layoutChips(App& app) {
                                    {Action::ToggleFlash, "F Flashlight", 0.0F, 494.0F},
                                    {Action::NextScene, "S Scene: Pillars", 0.0F, 494.0F},
                                    {Action::ResetWalls, "X Reset walls", 0.0F, 494.0F}}};
-    float x = 0.0F;
+    gd::ui::ChipRow row(40.0F, 456.0F, kChipH);
     for (const Def& d : defs) {
-        x = d.x > 0.0F ? d.x : x + 8.0F;
-        if (d.action == Action::CycleCount) x += 16.0F;
-        const float w = app.hud.width(d.widest, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, SDL_FRect{x, d.y, w, kChipH}});
-        x += w;
+        if (d.x > 0.0F) {
+            row.newRow(d.y);
+        } else {
+            row.gap(8.0F);
+        }
+        if (d.action == Action::CycleCount) row.gap(16.0F);
+        app.chips.push_back({d.action, row.add(app.hud, d.widest)});
     }
 }
 
@@ -400,7 +403,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.mouse = toVec(p);
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

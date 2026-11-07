@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -118,18 +119,16 @@ void layoutChips(App& app) {
                                     {Action::ViewHeight, "H Height", 8.0F, kChipRow2},
                                     {Action::ViewRelief, "R Relief", 8.0F, kChipRow2},
                                     {Action::Overlay, "O Mask overlay", 24.0F, kChipRow2}}};
-    float x = 0.0F;
+    gd::ui::ChipRow row(98.0F, kChipRow1, kChipH);  // 98 = after the row label
     float rowY = -1.0F;
     for (const Def& d : defs) {
         if (d.row != rowY) {
             rowY = d.row;
-            x = 98.0F;  // after the row label
+            row.newRow(d.row);
         } else {
-            x += d.gapBefore;
+            row.gap(d.gapBefore);
         }
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, d.row, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.label, row.add(app.hud, d.label)});
     }
 }
 
@@ -360,9 +359,12 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
         const bool dim = c.action == Action::Overlay && !(usesMask(app) && app.view != View::Relief);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        const gd::Color tc = on ? gd::kWhite : dim ? gd::kMuted : gd::kInk;
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, tc, gd::Hud::Style::Bold);
+        if (dim && !on) {
+            gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, gd::kWhite, gd::kInk);
+            app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, gd::kMuted, gd::Hud::Style::Bold);
+        } else {
+            gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = on});
+        }
     }
     app.hud.text(r, 672.0F, kChipRow1 + 4.0F, "click a card: layer on/off", gd::kMuted);
     app.hud.text(r, 672.0F, kChipRow2 + 4.0F, "drag map / arrows: pan", gd::kMuted);
@@ -435,7 +437,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.last = p;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

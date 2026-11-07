@@ -26,6 +26,7 @@
 #include "asset.hpp"
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -314,17 +315,15 @@ void layoutChips(App& app) {
         {Action::Bug, "B width*4 bug", 0.0F, 2},
     }};
     int lastRow = -1;
-    float x = 0.0F;
+    gd::ui::ChipRow row(112.0F, kChipRows[0], kChipH, 20.0F);
     for (const Def& d : defs) {
         if (d.row != lastRow) {
             lastRow = d.row;
-            x = 112.0F;
+            row.newRow(kChipRows[static_cast<std::size_t>(d.row)]);
         } else {
-            x += 8.0F + d.gapBefore;
+            row.gap(8.0F + d.gapBefore);
         }
-        const float w = app.hud.width(d.sizing, gd::Hud::Style::Bold) + 20.0F;
-        app.chips.push_back({d.action, SDL_FRect{x, kChipRows[static_cast<std::size_t>(d.row)], w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, row.add(app.hud, d.sizing)});
     }
 }
 
@@ -634,7 +633,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect) && !apply(app, c.action)) return SDL_APP_FAILURE;
+                if (gd::ui::inside(p, c.rect) && !apply(app, c.action)) return SDL_APP_FAILURE;
             }
             app.picking = selectPixelAt(app, p.x, p.y);
             break;

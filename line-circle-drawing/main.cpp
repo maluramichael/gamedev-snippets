@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -147,8 +148,6 @@ void recompute(App& app) {
     }
 }
 
-float labelWidth(const App& app, const std::string& s) { return app.hud.width(s, gd::Hud::Style::Bold) + 24.0F; }
-
 void layoutChips(App& app) {
     app.chips.clear();
     struct Def {
@@ -174,17 +173,14 @@ void layoutChips(App& app) {
         defs.push_back({Action::Fill, "F Fill", app.fill, 8.0F, 1});
         defs.push_back({Action::Octants, "O Octants", app.octants, 8.0F, 1});
     }
-    float x = kGridX;
-    int row = 0;
+    gd::ui::ChipRow row(kGridX, kChipRow1, kChipH);
+    int current = 0;
     for (const Def& d : defs) {
-        if (d.row != row) {
-            row = d.row;
-            x = kGridX;
+        if (d.row != current) {
+            current = d.row;
+            row.newRow(kChipRow2);
         }
-        x += d.gapBefore;
-        const float w = labelWidth(app, d.label);
-        app.chips.push_back({d.action, d.label, d.on, SDL_FRect{x, row == 0 ? kChipRow1 : kChipRow2, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.label, d.on, row.gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -441,8 +437,7 @@ void drawScene(App& app) {
     drawPanel(app);
 
     for (const Chip& c : app.chips) {
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, c.on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, c.on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = c.on});
     }
     app.hud.text(r, kGridX, 516.0F,
                  lineMode ? "drag A and B   right click or W: draw walls   sight: no wall between A and B"
@@ -497,7 +492,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button == SDL_BUTTON_LEFT) {
                 bool onChip = false;
                 for (const Chip& chip : app.chips) {
-                    if (SDL_PointInRectFloat(&p, &chip.rect)) {
+                    if (gd::ui::inside(p, chip.rect)) {
                         apply(app, chip.action);
                         onChip = true;
                         break;

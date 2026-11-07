@@ -23,6 +23,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -108,15 +109,12 @@ void layoutChips(App& app) {
                                     {Action::Clear, "C Clear", 24.0F, kRow2Y},
                                     {Action::Reset, "R Reset map", 8.0F, kRow2Y},
                                     {Action::Replay, "Space Replay", 24.0F, kRow2Y}}};
-    float x = 40.0F;
+    gd::ui::ChipRow row(40.0F, kRow1Y, kChipH);
     float lastY = 0.0F;
     for (const Def& d : defs) {
-        if (d.y != lastY) x = 40.0F;  // a new row starts at the left edge
+        if (d.y != lastY) row.newRow(d.y);  // a new row starts at the left edge
         lastY = d.y;
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, d.y, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
     }
     // The slider sits behind the diagonals chip.
     const SDL_FRect diag = app.chips[4].rect;
@@ -339,9 +337,7 @@ void drawStats(App& app) {
 void drawControls(App& app) {
     SDL_Renderer* r = app.renderer;
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 5.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
     }
 
     // Weight slider. Only A* uses it, so the other searches show it dimmed.
@@ -432,7 +428,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (!left && !right) break;
             if (left) {
                 for (const Chip& c : app.chips) {
-                    if (SDL_PointInRectFloat(&p, &c.rect)) {
+                    if (gd::ui::inside(p, c.rect)) {
                         apply(app, c.action);
                         return SDL_APP_CONTINUE;
                     }

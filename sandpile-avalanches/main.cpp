@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -284,15 +285,12 @@ void layoutChips(App& app) {
                                     {Action::OrderReverse, "3 Reverse", 8.0F, kRow2Y},
                                     {Action::SourceCenter, "4 Center", 92.0F, kRow2Y},
                                     {Action::SourceRandom, "5 Random", 8.0F, kRow2Y}}};
-    float x = 24.0F;
-    float lastY = 0.0F;
+    gd::ui::ChipRow row(24.0F, kRow1Y, kChipH, 16.0F);
+    float lastY = kRow1Y;
     for (const Def& d : defs) {
-        if (d.y != lastY) x = 24.0F;
+        if (d.y != lastY) row.newRow(d.y);
         lastY = d.y;
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 16.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, d.y, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -522,9 +520,7 @@ void drawScene(App& app) {
     app.hud.text(r, 24.0F, kRow2Y + 6.0F, "Order", gd::kInk, gd::Hud::Style::Bold);
     app.hud.text(r, 396.0F, kRow2Y + 6.0F, "Drop at", gd::kInk, gd::Hud::Style::Bold);
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
     }
 }
 
@@ -585,7 +581,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouseX = p.x;
             app.mouseY = p.y;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

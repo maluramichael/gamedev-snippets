@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -126,17 +127,14 @@ void layoutChips(App& app) {
                                    {Action::FollowFlow, "5 Flow field", 0.0F, kRow2},
                                    {Action::FollowAstar, "6 A* per agent", 8.0F, kRow2},
                                    {Action::Respawn, "R Respawn", 24.0F, kRow2}}};
-    float x = kLeft;
+    gd::ui::ChipRow row(kLeft, kRow1, 30.0F);
     float lastY = kRow1;
     for (const Def& d : defs) {
         if (d.y != lastY) {
-            x = kLeft;
+            row.newRow(d.y);
             lastY = d.y;
         }
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, d.y, w, 30.0F}});
-        x += w;
+        app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -424,8 +422,7 @@ void drawScene(App& app) {
     app.hud.text(r, 24.0F, 482.0F + 4.0F, "Agents follow:", gd::kMuted);
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = on});
     }
     app.hud.text(r, 24.0F, 518.0F, "1: click or drag moves the goal   2: drag paints walls, start on a wall to erase", gd::kMuted);
 }
@@ -482,7 +479,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint pt{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&pt, &c.rect)) {
+                if (gd::ui::inside(pt, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -308,11 +309,6 @@ void drawScene(App& app) {
 
 // ------------------------------------------------------------------------------------------------ side panel
 
-void drawChip(App& app, const SDL_FRect& c, const char* label, bool active) {
-    gd::card(app.renderer, c.x, c.y, c.w, c.h, active ? gd::kTeal : gd::kWhite, gd::kInk);
-    app.hud.text(app.renderer, c.x + (c.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.y + 6.0F, label, active ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
-}
-
 void infoRow(App& app, float y, const char* label, const char* value, gd::Color color = gd::kInk) {
     app.hud.text(app.renderer, kPanelX + 8.0F, y, label, gd::kMuted);
     app.hud.text(app.renderer, kPanelX + 68.0F, y, value, color, gd::Hud::Style::Bold);
@@ -497,9 +493,9 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.lastY = p.y;
             const SDL_FRect ray = chipRay();
             const SDL_FRect reset = chipReset();
-            if (SDL_PointInRectFloat(&p, &ray)) {
+            if (gd::ui::inside(p, ray)) {
                 app.showRay = !app.showRay;
-            } else if (SDL_PointInRectFloat(&p, &reset)) {
+            } else if (gd::ui::inside(p, reset)) {
                 resetCamera(app);
             } else if (inView(p.x, p.y)) {
                 app.downX = p.x;
@@ -544,8 +540,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
 
     drawInfo(app);
     drawInset(app);
-    drawChip(app, chipRay(), "ray (R)", app.showRay);
-    drawChip(app, chipReset(), "reset (C)", false);
+    gd::ui::drawChip(r, app.hud, chipRay(), "ray (R)", {.on = app.showRay});
+    gd::ui::drawChip(r, app.hud, chipReset(), "reset (C)");
     app.hud.text(r, kPanelX + 4.0F, 494.0F, "drag: orbit  wheel: zoom", gd::kMuted);
     app.hud.text(r, kPanelX + 4.0F, 514.0F, "click: pick", gd::kMuted);
     app.hud.titleBar(r, kWidth, "[ PICKING IN 3D ]", "pixel > ray > nearest hit");

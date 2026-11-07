@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -205,13 +206,8 @@ void layoutChips(App& app) {
                                    {Act::Medipack, "M Medipack", 24.0F},
                                    {Act::Noise, "F Noisy floor", 8.0F},
                                    {Act::Restart, "R Restart", 24.0F}}};
-    float x = kFieldX;
-    for (const Def& d : defs) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.act, d.label, SDL_FRect{x, kChipY, w, kChipH}});
-        x += w;
-    }
+    gd::ui::ChipRow row(kFieldX, kChipY, kChipH);
+    for (const Def& d : defs) app.chips.push_back({d.act, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
 }
 
 void stepPlayer(App& app, double dt) {
@@ -385,9 +381,7 @@ void drawControls(App& app) {
     }
 
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c.act);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        centerText(app, c.rect.x + c.rect.w / 2.0F, c.rect.y + 6.0F, c.label, on ? gd::kWhite : gd::kInk);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.act)});
     }
 }
 
@@ -466,7 +460,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouseX = p.x;
             app.mouseY = p.y;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) apply(app, c.act);
+                if (gd::ui::inside(p, c.rect)) apply(app, c.act);
             }
             if (inSliderHit(p.x, p.y)) {
                 app.draggingSlider = true;

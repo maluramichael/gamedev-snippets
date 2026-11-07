@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -101,13 +102,8 @@ void layoutChips(App& app) {
                                    {Action::Pointy, "5 Pointy", 24.0F},
                                    {Action::Flat, "6 Flat", 8.0F},
                                    {Action::Nudge, "N Nudge", 24.0F}}};
-    float x = 40.0F;
-    for (const Def& d : defs) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, kChipY, w, kChipH}});
-        x += w;
-    }
+    gd::ui::ChipRow row(40.0F, kChipY, kChipH);
+    for (const Def& d : defs) app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
 }
 
 void apply(App& app, Action action) {
@@ -382,9 +378,7 @@ void drawScene(App& app) {
     app.hud.text(r, 40.0F, 446.0F, app.lineMode ? "move: end B (rounded)   click: set start A   keys 1-6, N" : "move the mouse over the hexes   keys 1-6, N", gd::kMuted);
 
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
     }
 }
 
@@ -429,7 +423,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouse = {static_cast<double>(p.x), static_cast<double>(p.y)};
             bool onChip = false;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     onChip = true;
                 }

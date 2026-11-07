@@ -25,6 +25,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -115,7 +116,7 @@ double nowMs() {
 #endif
 }
 
-bool inside(SDL_FPoint p, const SDL_FRect& r) { return SDL_PointInRectFloat(&p, &r); }
+using gd::ui::inside;
 
 std::string percent(long part, long whole) { return whole <= 0 ? std::string("0%") : std::to_string((100 * part + whole / 2) / whole) + "%"; }
 
@@ -209,32 +210,25 @@ bool active(const App& app, const Chip& c) {
 }
 
 void layoutChips(App& app) {
-    const auto add = [&app](Kind kind, std::size_t value, std::string label, float& x, float y, float gap) {
-        x += gap;
-        const float w = app.hud.width(label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({kind, value, std::move(label), SDL_FRect{x, y, w, kChipH}});
-        x += w;
+    const auto add = [&app](gd::ui::ChipRow& row, Kind kind, std::size_t value, std::string label, float gap) {
+        const SDL_FRect rect = row.gap(gap).add(app.hud, label);
+        app.chips.push_back({kind, value, std::move(label), rect});
     };
-    float x = 24.0F + app.hud.width("DENSITY", gd::Hud::Style::Bold);
-    for (std::size_t i = 0; i < kDensities.size(); ++i) add(Kind::Density, i, std::to_string(kDensities[i]) + "%", x, kRowOne, i == 0 ? 12.0F : 8.0F);
-    x += 24.0F + app.hud.width("PATTERN", gd::Hud::Style::Bold);
-    for (std::size_t i = 0; i < kPatterns.size(); ++i) add(Kind::Pattern, i, kPatterns[i], x, kRowOne, i == 0 ? 12.0F : 8.0F);
+    gd::ui::ChipRow one(24.0F + app.hud.width("DENSITY", gd::Hud::Style::Bold), kRowOne, kChipH);
+    for (std::size_t i = 0; i < kDensities.size(); ++i) add(one, Kind::Density, i, std::to_string(kDensities[i]) + "%", i == 0 ? 12.0F : 8.0F);
+    one.gap(24.0F + app.hud.width("PATTERN", gd::Hud::Style::Bold));
+    for (std::size_t i = 0; i < kPatterns.size(); ++i) add(one, Kind::Pattern, i, kPatterns[i], i == 0 ? 12.0F : 8.0F);
 
-    x = 24.0F + app.hud.width("SPEED", gd::Hud::Style::Bold);
-    for (std::size_t i = 0; i < kRates.size(); ++i) add(Kind::Rate, i, kRateLabels[i], x, kRowTwo, i == 0 ? 12.0F : 8.0F);
-    x += 12.0F + app.hud.width("gens/s");
-    add(Kind::Pause, 0, "SPACE Pause", x, kRowTwo, 16.0F);
-    add(Kind::Step, 0, "N Step", x, kRowTwo, 8.0F);
-    add(Kind::Reseed, 0, "R New soups", x, kRowTwo, 8.0F);
+    gd::ui::ChipRow two(24.0F + app.hud.width("SPEED", gd::Hud::Style::Bold), kRowTwo, kChipH);
+    for (std::size_t i = 0; i < kRates.size(); ++i) add(two, Kind::Rate, i, kRateLabels[i], i == 0 ? 12.0F : 8.0F);
+    two.gap(12.0F + app.hud.width("gens/s"));
+    add(two, Kind::Pause, 0, "SPACE Pause", 16.0F);
+    add(two, Kind::Step, 0, "N Step", 8.0F);
+    add(two, Kind::Reseed, 0, "R New soups", 8.0F);
 }
 
 void drawChip(App& app, const Chip& c) {
-    SDL_Renderer* r = app.renderer;
-    const bool on = active(app, c);
-    const bool hot = inside(app.mouse, c.rect);
-    gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : (hot ? gd::kTealSoft : gd::kWhite), gd::kInk);
-    const float ty = c.rect.y + (c.rect.h - app.hud.lineHeight(gd::Hud::Style::Bold)) / 2.0F;
-    app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, ty, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+    gd::ui::drawChip(app.renderer, app.hud, c.rect, c.label, {.on = active(app, c), .hot = inside(app.mouse, c.rect)});
 }
 
 struct TileLook {

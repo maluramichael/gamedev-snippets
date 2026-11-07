@@ -24,6 +24,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -139,33 +140,20 @@ void layoutChips(App& app) {
                                    {Action::SetAlgo, static_cast<int>(fk::Algo::Relax), "3 Relaxation", 8.0F},
                                    {Action::Stuck, 0, "S Stuck", 24.0F},
                                    {Action::Reset, 0, "R Reset pose", 8.0F}}};
-    float x = 40.0F;
-    for (const Def& d : row1) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.value, d.label, SDL_FRect{x, kChipRow1, w, kChipH}});
-        x += w;
-    }
-    x = 40.0F;
+    gd::ui::ChipRow top(40.0F, kChipRow1, kChipH);
+    for (const Def& d : row1) app.chips.push_back({d.action, d.value, d.label, top.gap(d.gapBefore).add(app.hud, d.label)});
     const char* caption = "I  Iterations per tick";
-    x += app.hud.width(caption) + 14.0F;
+    gd::ui::ChipRow bottom(40.0F + app.hud.width(caption) + 14.0F, kChipRow2, kChipH);
     const std::array<const char*, 4> counts{"1", "2", "4", "16"};
     for (std::size_t i = 0; i < counts.size(); ++i) {
-        const float w = app.hud.width(counts[i], gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({Action::SetPerTick, static_cast<int>(i), counts[i], SDL_FRect{x, kChipRow2, w, kChipH}});
-        x += w + 6.0F;
+        app.chips.push_back({Action::SetPerTick, static_cast<int>(i), counts[i], bottom.gap(i == 0 ? 0.0F : 6.0F).add(app.hud, counts[i])});
     }
-    x += 18.0F;
+    bottom.gap(6.0F + 18.0F);
     const std::array<Def, 4> row2{{{Action::Ghosts, 0, "G Ghosts", 0.0F},
                                    {Action::Auto, 0, "A Auto path", 8.0F},
                                    {Action::Pause, 0, "P Pause", 24.0F},
                                    {Action::Step, 0, "N Step", 8.0F}}};
-    for (const Def& d : row2) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.value, d.label, SDL_FRect{x, kChipRow2, w, kChipH}});
-        x += w;
-    }
+    for (const Def& d : row2) app.chips.push_back({d.action, d.value, d.label, bottom.gap(d.gapBefore).add(app.hud, d.label)});
 }
 
 void runIterations(App& app, int count);
@@ -469,9 +457,7 @@ void drawScene(App& app) {
     app.hud.text(r, 40.0F, 442.0F, "mouse = target   faint poses = steps of the last iteration   dashed = tip to target", gd::kMuted);
 
     for (const Chip& chip : app.chips) {
-        const bool on = active(app, chip);
-        gd::card(r, chip.rect.x, chip.rect.y, chip.rect.w, chip.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, chip.rect.x + (chip.rect.w - app.hud.width(chip.label, gd::Hud::Style::Bold)) / 2.0F, chip.rect.y + 3.0F, chip.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, chip.rect, chip.label, {.on = active(app, chip)});
     }
     app.hud.text(r, 40.0F, kChipRow2 + 3.0F, "I  Iterations per tick", gd::kMuted);
 }
@@ -526,7 +512,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             bool onChip = false;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action, c.value);
                     onChip = true;
                     break;  // apply() may rebuild state, never walk on after it

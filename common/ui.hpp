@@ -7,10 +7,14 @@
 //   SDL_FRect a = row.add(hud, "1 Hand-set rings");                  // width = label + 24 px padding
 //   SDL_FRect b = row.gap(8.0F).add(hud, "2 Bid curves");            // extra space before the next chip
 //   gd::ui::drawChip(r, hud, a, "1 Hand-set rings", {.on = isOn, .hot = gd::ui::inside(mouse, a)});
+//   gd::ui::drawChip(r, hud, b, "2 Naive", {.on = naive, .fill = gd::kOrange});   // orange instead of teal while on
+//
+// `row.x()` is the cursor, for a label that sits between two chips.
 #pragma once
 
 #include <SDL3/SDL.h>
 
+#include <optional>
 #include <string_view>
 
 #include "hud.hpp"
@@ -19,16 +23,22 @@ namespace gd::ui {
 
 inline bool inside(SDL_FPoint p, const SDL_FRect& r) { return SDL_PointInRectFloat(&p, &r); }
 
+/// The look of a chip follows from its state. `fill`, `edge` and `ink` override one color of that look when a demo needs it,
+/// for example an orange chip while the naive version is on (`.on = true, .fill = kOrange`), or an off chip that is orange
+/// with a white label (`.fill = kOrange, .ink = kWhite`). Geometry, shadow and the centered label stay the same.
 struct ChipState {
     bool on = false;       // selected: teal fill, white label
     bool hot = false;      // mouse over it: soft teal. Pass false to switch hover off
     bool enabled = true;   // false: paper fill, muted edge and label, never hot
+    std::optional<Color> fill;
+    std::optional<Color> edge;
+    std::optional<Color> ink;
 };
 
 inline void drawChip(SDL_Renderer* r, const Hud& hud, const SDL_FRect& rect, std::string_view label, ChipState s = {}) {
-    const Color fill = !s.enabled ? kPaper : s.on ? kTeal : s.hot ? kTealSoft : kWhite;
-    const Color ink = !s.enabled ? kMuted : s.on ? kWhite : kInk;
-    card(r, rect.x, rect.y, rect.w, rect.h, fill, s.enabled ? kInk : kMuted);
+    const Color fill = s.fill.value_or(!s.enabled ? kPaper : s.on ? kTeal : s.hot ? kTealSoft : kWhite);
+    const Color ink = s.ink.value_or(!s.enabled ? kMuted : s.on ? kWhite : kInk);
+    card(r, rect.x, rect.y, rect.w, rect.h, fill, s.edge.value_or(s.enabled ? kInk : kMuted));
     const float ty = rect.y + (rect.h - hud.lineHeight(Hud::Style::Bold)) / 2.0F;
     const float tx = rect.x + (rect.w - hud.width(label, Hud::Style::Bold)) / 2.0F;
     hud.text(r, tx, ty, label, ink, Hud::Style::Bold);
@@ -49,6 +59,9 @@ public:
         y_ = y;
         return *this;
     }
+
+    /// Where the next chip would start, for labels that sit between chips.
+    float x() const { return x_; }
 
     /// A chip of a given width at the current position.
     SDL_FRect place(float width) {

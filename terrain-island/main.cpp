@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -116,12 +117,12 @@ void layoutChips(App& app) {
     const std::vector<Row> rows{{260.0F, {{Action::Circle, "1 Circle"}, {Action::Square, "2 Square"}, {Action::Diamond, "3 Diamond"}}},
                                 {296.0F, {{Action::Subtract, "4 Subtract"}, {Action::Lerp, "5 Lerp"}, {Action::NewSeed, "R New seed"}}},
                                 {332.0F, {{Action::ViewIsland, "6 Island"}, {Action::ViewNoise, "7 Noise"}, {Action::ViewFalloff, "8 Falloff"}}}};
+    gd::ui::ChipRow chipRow(590.0F, rows.front().y, kChipH, 20.0F);
     for (const Row& row : rows) {
-        float x = 590.0F;
+        chipRow.newRow(row.y);
         for (const Def& d : row.defs) {
-            const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 20.0F;
-            app.chips.push_back({d.action, d.label, SDL_FRect{x, row.y, w, kChipH}});
-            x += w + 8.0F;
+            app.chips.push_back({d.action, d.label, chipRow.add(app.hud, d.label)});
+            chipRow.gap(8.0F);
         }
     }
 }
@@ -321,9 +322,7 @@ void drawPanel(App& app) {
     app.hud.text(r, kColX, 300.0F, "mode", gd::kMuted);
     app.hud.text(r, kColX, 336.0F, "view", gd::kMuted);
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
     }
 
     for (int i = 0; i < static_cast<int>(kSliders.size()); ++i) {
@@ -407,7 +406,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.mouse = p;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) apply(app, c.action);
+                if (gd::ui::inside(p, c.rect)) apply(app, c.action);
             }
             for (int i = 0; i < static_cast<int>(kSliders.size()); ++i) {
                 const SDL_FRect rect = sliderRect(i);

@@ -32,6 +32,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -194,13 +195,8 @@ void layoutChips(App& app) {
                                    {Action::Reverse, "W Reverse", 8.0F},
                                    {Action::Slip, "S Slip", 8.0F},
                                    {Action::Reset, "R Restart", 8.0F}}};
-    float x = 104.0F;
-    for (const Def& d : defs) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 20.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, kChipY, w, kChipH}});
-        x += w;
-    }
+    gd::ui::ChipRow row(104.0F, kChipY, kChipH, 20.0F);
+    for (const Def& d : defs) app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
 }
 
 bool active(const App& app, Action a) {
@@ -426,9 +422,7 @@ void drawScene(App& app) {
     }
     app.hud.text(r, 40.0F, kChipY + 8.0F, "ground", gd::kMuted);
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 5.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
     }
 }
 
@@ -474,7 +468,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.mouse = p;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) apply(app, c.action);
+                if (gd::ui::inside(p, c.rect)) apply(app, c.action);
             }
             for (std::size_t i = 0; i < kSliders.size(); ++i) {
                 const SDL_FRect hit = sliderHit(i);

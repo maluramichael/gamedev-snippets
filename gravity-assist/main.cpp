@@ -27,6 +27,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -811,11 +812,7 @@ void drawScene(App& app) {
     app.hud.text(r, 40.0F, 417.0F, "drag: start + velocity   right click / Esc: cancel   bar: scrub   keys F V M", gd::kMuted);
     for (const Label& l : app.labels) app.hud.text(r, l.x, l.y, l.text, gd::kMuted);
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c);
-        const gd::Color fill = on ? gd::kTeal : gd::kWhite;
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 5.0F, c.label, on ? gd::kWhite : gd::kInk,
-                     gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c)});
     }
 }
 
@@ -867,7 +864,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             }
             if (event->button.button != SDL_BUTTON_LEFT) break;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action, c.value);
                     return SDL_APP_CONTINUE;
                 }

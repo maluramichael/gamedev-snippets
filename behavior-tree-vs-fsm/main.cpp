@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -199,17 +200,14 @@ void layoutChips(App& app) {
                                    {Action::Hurt, 1, 0.0F},
                                    {Action::Ring, 1, 8.0F},
                                    {Action::Reset, 1, 8.0F}}};
-    float x = 0.0F;
-    int row = -1;
+    gd::ui::ChipRow row(24.0F, kChipY[0], kChipH);
+    int current = -1;
     for (const Def& d : defs) {
-        if (d.row != row) {
-            row = d.row;
-            x = 24.0F;
+        if (d.row != current) {
+            current = d.row;
+            row.newRow(kChipY[static_cast<std::size_t>(d.row)]);
         }
-        x += d.gapBefore;
-        const float w = chipWidth(app, d.action);
-        app.chips.push_back({d.action, d.row, SDL_FRect{x, kChipY[static_cast<std::size_t>(d.row)], w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.row, row.gap(d.gapBefore).place(chipWidth(app, d.action))});
     }
 }
 
@@ -538,8 +536,7 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         const bool on = isOn(app, c.action);
         const char* label = chipLabel(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 5.0F, label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, label, {.on = on});
     }
 
     app.hud.text(r, 14.0F, 514.0F, "mouse: you   click: make noise", gd::kMuted);
@@ -601,7 +598,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

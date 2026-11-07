@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -743,7 +744,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             {
                 const SDL_FPoint p{event->button.x, event->button.y};
                 for (std::size_t i = 0; i < app.chipCount; ++i) {
-                    if (SDL_PointInRectFloat(&p, &app.chips[i].rect)) {
+                    if (gd::ui::inside(p, app.chips[i].rect)) {
                         apply(app, app.chips[i].act, app.chips[i].value);
                         return SDL_APP_CONTINUE;
                     }

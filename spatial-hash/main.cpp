@@ -26,6 +26,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -136,13 +137,16 @@ void layoutChips(App& app) {
                                     {Action::Big, "B Big bodies", 2, 0.0F},
                                     {Action::Dedup, "D Dedup", 2, 8.0F},
                                     {Action::Reset, "R Reset", 2, 8.0F}}};
-    float x[3] = {0.0F, 10.0F, 424.0F};
+    gd::ui::ChipRow row(10.0F, kRow1Y, kChipH);
+    int current = 1;
     for (const Def& d : defs) {
-        x[d.row] += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        if (d.action == Action::N500) app.captionX = x[d.row] - 68.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x[d.row], d.row == 1 ? kRow1Y : kRow2Y, w, kChipH}});
-        x[d.row] += w;
+        if (d.row != current) {
+            current = d.row;
+            row.newRow(kRow2Y).gap(414.0F);
+        }
+        const SDL_FRect rect = row.gap(d.gapBefore).add(app.hud, d.label);
+        if (d.action == Action::N500) app.captionX = rect.x - 68.0F;
+        app.chips.push_back({d.action, d.label, rect});
     }
 }
 
@@ -323,17 +327,6 @@ std::string drawInspect(App& app) {
     return "this circle vs " + sh::formatInt(static_cast<long>(app.world.bodies.size()) - 1) + " others";
 }
 
-void drawChip(App& app, const Chip& c) {
-    SDL_Renderer* r = app.renderer;
-    const bool on = isOn(app, c.action);
-    const bool live = enabled(app, c.action);
-    const gd::Color fill = !live ? gd::kPaper : on ? gd::kTeal : gd::kWhite;
-    const gd::Color edge = live ? gd::kInk : gd::kMuted;
-    const gd::Color ink = !live ? gd::kMuted : on ? gd::kWhite : gd::kInk;
-    gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, edge);
-    app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, ink, gd::Hud::Style::Bold);
-}
-
 void drawSlider(App& app) {
     SDL_Renderer* r = app.renderer;
     const bool live = app.mode == sh::Mode::Grid;
@@ -397,7 +390,9 @@ void drawScene(App& app) {
     drawStats(app, inspect);
 
     app.hud.text(r, app.captionX, kRow1Y + 4.0F, "bodies", gd::kMuted);
-    for (const Chip& c : app.chips) drawChip(app, c);
+    for (const Chip& c : app.chips) {
+        gd::ui::drawChip(app.renderer, app.hud, c.rect, c.label, {.on = isOn(app, c.action), .enabled = enabled(app, c.action)});
+    }
     drawSlider(app);
 }
 
@@ -445,7 +440,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouseY = p.y;
             bool onChip = false;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     onChip = true;
                     break;

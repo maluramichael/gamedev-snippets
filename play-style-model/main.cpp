@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -80,23 +81,20 @@ std::string chipLabel(const App& app, const Chip& c) {
 }
 
 void layoutChips(App& app) {
-    const auto width = [&app](const char* s) { return app.hud.width(s, gd::Hud::Style::Bold) + 24.0F; };
-    float x = 24.0F;
+    gd::ui::ChipRow row(24.0F, kMoveChipY, kChipH);
     for (int m = 0; m < psm::kMoves; ++m) {
-        const float w = width(moveLabel(m));
-        app.chips.push_back({Action::Move, m, SDL_FRect{x, kMoveChipY, w, kChipH}});
-        x += w + 14.0F;
+        app.chips.push_back({Action::Move, m, row.add(app.hud, moveLabel(m))});
+        row.gap(14.0F);
     }
     struct Def {
         Action action;
         const char* widest;
     };
     const std::array<Def, 4> defs{{{Action::Select, "S Select: last move"}, {Action::Forget, "F Forget: off"}, {Action::NewPlayer, "N New player"}, {Action::Chapter, "E Chapter example"}}};
-    x = 24.0F;
+    row.newRow(kOptionChipY);
     for (const Def& d : defs) {
-        const float w = width(d.widest);
-        app.chips.push_back({d.action, -1, SDL_FRect{x, kOptionChipY, w, kChipH}});
-        x += w + 16.0F;
+        app.chips.push_back({d.action, -1, row.add(app.hud, d.widest)});
+        row.gap(16.0F);
     }
 }
 
@@ -248,12 +246,14 @@ void drawScene(App& app) {
 
     text(app, 24.0F, 360.0F, "YOUR MOVE", gd::kMuted, gd::Hud::Style::Bold);
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c);
-        const gd::Color fill = c.action == Action::Select ? (app.naive ? gd::kOrange : gd::kTeal) : (on ? gd::kTeal : gd::kWhite);
-        const bool dark = on || c.action == Action::Select;
         const std::string label = chipLabel(app, c);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, gd::kInk);
-        text(app, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, label, dark ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        if (c.action == Action::Select && app.naive) {
+            // The naive selector is orange (the "wrong" mode), which drawChip has no state for.
+            gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, gd::kOrange, gd::kInk);
+            text(app, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, label, gd::kWhite, gd::Hud::Style::Bold);
+        } else {
+            gd::ui::drawChip(r, app.hud, c.rect, label, {.on = active(app, c)});
+        }
     }
 
     std::string last = "last move: none";
@@ -304,7 +304,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) apply(app, c);
+                if (gd::ui::inside(p, c.rect)) apply(app, c);
             }
             break;
         }

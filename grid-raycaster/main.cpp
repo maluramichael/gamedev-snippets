@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -133,19 +134,18 @@ void layoutChips(App& app) {
                              {Action::Perpendicular, "6 Perpendicular distance", 0, row2, false},
                              {Action::Straight, "7 Straight distance (fisheye)", 0, row2, true},
                              {Action::Reset, "R Reset", 0, row2, false}}};
-    float x = 40.0F;
+    gd::ui::ChipRow row(40.0F, row1, kChipH);
     float lastY = row1;
     for (Def& d : defs) {
         if (d.y != lastY) {
-            x = 40.0F;
+            row.newRow(d.y);
             lastY = d.y;
         }
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
         // Wider gaps between the groups: method | step.
         const bool newGroup = d.action == Action::Step1;
-        if (newGroup) x += 16.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, d.y, w, kChipH}, d.naive});
-        x += w + 8.0F;
+        if (newGroup) row.gap(16.0F);
+        app.chips.push_back({d.action, d.label, row.add(app.hud, d.label), d.naive});
+        row.gap(8.0F);
     }
 }
 
@@ -419,7 +419,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouseInside = true;
             bool onChip = false;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&app.mouse, &c.rect)) {
+                if (gd::ui::inside(app.mouse, c.rect)) {
                     apply(app, c.action);
                     onChip = true;
                     break;

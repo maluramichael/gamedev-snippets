@@ -20,6 +20,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -275,16 +276,13 @@ void layoutChips(App& app) {
                                    {Act::Door, "D Door: barricaded", 504.0F, 0.0F},
                                    {Act::Crates, "C Crates: 9", 504.0F, 8.0F},
                                    {Act::Restart, "", 504.0F, 28.0F}}};
-    float x = 40.0F;
-    float lastY = 0.0F;
+    float lastY = defs[0].y;
+    gd::ui::ChipRow row(40.0F, lastY, kChipH);
     for (const Def& d : defs) {
-        if (d.y != lastY) x = 40.0F;
+        if (d.y != lastY) row.newRow(d.y);
         lastY = d.y;
-        x += d.gapBefore;
         const std::string label = d.widest[0] != '\0' ? std::string(d.widest) : chipLabel(app, d.act);
-        const float w = app.hud.width(label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.act, SDL_FRect{x, d.y, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.act, row.gap(d.gapBefore).add(app.hud, label)});
     }
 }
 
@@ -597,7 +595,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouse = {static_cast<double>(p.x), static_cast<double>(p.y)};
             bool onChip = false;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.act);
                     onChip = true;
                     break;

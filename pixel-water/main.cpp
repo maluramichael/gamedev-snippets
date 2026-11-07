@@ -27,6 +27,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -179,12 +180,10 @@ void layoutChips(App& app) {
                                     {Action::Clear, 6, 0},
                                     {Action::Basin, 6, 0},
                                     {Action::Flow, 6, 96}}};
-    float x = 24.0F;
+    gd::ui::ChipRow row(24.0F, kChipY, kChipH, 16.0F);
     for (const Def& d : defs) {
-        x += d.gapBefore;
-        const float w = d.width > 0 ? d.width : app.hud.width(label(app, d.action), gd::Hud::Style::Bold) + 16.0F;
-        app.chips.push_back({d.action, SDL_FRect{x, kChipY, w, kChipH}});
-        x += w;
+        row.gap(d.gapBefore);
+        app.chips.push_back({d.action, d.width > 0 ? row.place(d.width) : row.add(app.hud, label(app, d.action))});
     }
 }
 
@@ -304,10 +303,7 @@ void draw(App& app) {
         if (c.action == Action::Brush0) app.hud.text(r, c.rect.x - 58.0F, kChipY + 3.0F, "brush", gd::kMuted);
     }
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c.action);
-        const std::string name = label(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(name, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 3.0F, name, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, label(app, c.action), {.on = active(app, c.action)});
     }
 }
 
@@ -364,7 +360,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.mouseCell = cellAt(p.x, p.y);
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

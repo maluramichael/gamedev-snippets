@@ -6,8 +6,8 @@
 #       <outdir>/<name>.<tag>-1.png, -2.png and -3.png. Baseline = live site, after = a local preview server.
 #   scripts/regress.sh compare <outdir> <baseline-tag> <after-tag> <name>...
 #       Pixels that differ between shots of the same build (baseline or after) are animation noise and get masked.
-#       The first after shot is compared to the first baseline shot outside that mask: a regression is a pixel that is
-#       stable in all six shots and still differs between the two builds. Specks smaller than REGRESS_BLOB pixels
+#       Baseline shot i is compared to after shot i for i = 1..3 outside that mask: a regression is a pixel that is
+#       stable within each build and differs between the builds in all three pairs. Specks smaller than REGRESS_BLOB pixels
 #       (default 40, e.g. one bird clipped at the field edge) are dropped, a shifted label is hundreds. Prints the number of
 #       differing pixels per demo, writes <outdir>/<name>.diff.png (white = regression) and exits 1 if any
 #       demo is above REGRESS_LIMIT pixels (default 0).
@@ -60,7 +60,11 @@ compare() {
             \( "$a1" "$a2" -compose difference -composite -colorspace gray -threshold 3% \) \
             \( "$a1" "$a3" -compose difference -composite -colorspace gray -threshold 3% \) \
             -compose Lighten -composite -morphology Dilate Disk:2 "$mask"
-        magick "$b1" "$a1" -compose difference -composite -colorspace gray -threshold 3% \
+        # a regression differs at the same pixel in every pair (baseline i against after i), noise does not
+        magick \( "$b1" "$a1" -compose difference -composite -colorspace gray -threshold 3% \) \
+            \( "$b2" "$a2" -compose difference -composite -colorspace gray -threshold 3% \) \
+            \( "$b3" "$a3" -compose difference -composite -colorspace gray -threshold 3% \) \
+            -compose Multiply -composite \
             \( "$mask" -negate \) -compose Multiply -composite \
             -define connected-components:area-threshold="$BLOB" -connected-components 8 -threshold 0 "$diff"
         px=$(magick "$diff" -format '%[fx:round(mean*w*h)]' info:)

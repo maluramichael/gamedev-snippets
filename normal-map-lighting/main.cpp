@@ -27,6 +27,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -222,21 +223,11 @@ void layoutChips(App& app) {
                                      {Action::UseMap, "N Normal map", 24.0F},
                                      {Action::FlipGreen, "G Flip green", 8.0F},
                                      {Action::Renormalize, "R Renormalize", 8.0F}}};
-    float x = 40.0F;
-    for (const Def& d : bottom) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, kChipY, w, kChipH}});
-        x += w;
-    }
+    gd::ui::ChipRow bottomRow(40.0F, kChipY, kChipH);
+    for (const Def& d : bottom) app.chips.push_back({d.action, d.label, bottomRow.gap(d.gapBefore).add(app.hud, d.label)});
     const std::array<Def, 4> side{{{Action::Map0, "208", 0.0F}, {Action::Map1, "52", 6.0F}, {Action::Map2, "26", 6.0F}, {Action::Orbit, "Space Orbit", 20.0F}}};
-    x = kColX + 80.0F;
-    for (const Def& d : side) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, kRowY, w, kChipH}});
-        x += w;
-    }
+    gd::ui::ChipRow sideRow(kColX + 80.0F, kRowY, kChipH);
+    for (const Def& d : side) app.chips.push_back({d.action, d.label, sideRow.gap(d.gapBefore).add(app.hud, d.label)});
 }
 
 void setHeightFrac(App& app, float f) { app.heightFrac = std::clamp(f, kHeightMin, kHeightMax); }
@@ -479,7 +470,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouse = p;
             if (event->button.button != SDL_BUTTON_LEFT) break;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

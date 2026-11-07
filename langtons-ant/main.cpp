@@ -23,6 +23,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -97,7 +98,7 @@ gd::Color phaseColor(ant::Phase p) { return p == ant::Phase::Symmetry ? gd::kTea
 
 const char* phaseName(ant::Phase p) { return p == ant::Phase::Symmetry ? "Symmetry" : p == ant::Phase::Chaos ? "Chaos" : "Highway"; }
 
-bool inside(SDL_FPoint p, const SDL_FRect& r) { return SDL_PointInRectFloat(&p, &r); }
+using gd::ui::inside;
 
 /// A fresh ant on an empty grid with the current rule and size. The accumulator restarts too, or the first step comes early.
 bool restart(App& app, long headStart) {
@@ -150,32 +151,25 @@ bool active(const App& app, const Chip& c) {
 }
 
 void layoutChips(App& app) {
-    const auto add = [&app](Kind kind, std::size_t value, std::string label, float& x, float y, float gap) {
-        x += gap;
-        const float w = app.hud.width(label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({kind, value, std::move(label), SDL_FRect{x, y, w, kChipH}});
-        x += w;
+    const auto add = [&app](gd::ui::ChipRow& row, Kind kind, std::size_t value, std::string label, float gap) {
+        const SDL_FRect rect = row.gap(gap).add(app.hud, label);
+        app.chips.push_back({kind, value, std::move(label), rect});
     };
-    float x = 24.0F + app.hud.width("RULE", gd::Hud::Style::Bold);
-    for (std::size_t i = 0; i < kRules.size(); ++i) add(Kind::Rule, i, std::to_string(i + 1) + " " + kRules[i], x, kRowOne, i == 0 ? 12.0F : 8.0F);
-    x += 16.0F + app.hud.width("SIZE", gd::Hud::Style::Bold);
-    for (std::size_t i = 0; i < kSizes.size(); ++i) add(Kind::Size, i, std::to_string(kSizes[i]), x, kRowOne, i == 0 ? 12.0F : 8.0F);
+    gd::ui::ChipRow one(24.0F + app.hud.width("RULE", gd::Hud::Style::Bold), kRowOne, kChipH);
+    for (std::size_t i = 0; i < kRules.size(); ++i) add(one, Kind::Rule, i, std::to_string(i + 1) + " " + kRules[i], i == 0 ? 12.0F : 8.0F);
+    one.gap(16.0F + app.hud.width("SIZE", gd::Hud::Style::Bold));
+    for (std::size_t i = 0; i < kSizes.size(); ++i) add(one, Kind::Size, i, std::to_string(kSizes[i]), i == 0 ? 12.0F : 8.0F);
 
-    x = 24.0F + app.hud.width("SPEED", gd::Hud::Style::Bold);
-    for (std::size_t i = 0; i < kRates.size(); ++i) add(Kind::Rate, i, kRateLabels[i], x, kRowTwo, i == 0 ? 12.0F : 8.0F);
-    x += 12.0F + app.hud.width("steps/s");
-    add(Kind::Pause, 0, "SPACE Pause", x, kRowTwo, 16.0F);
-    add(Kind::Step, 0, "N Step", x, kRowTwo, 8.0F);
-    add(Kind::Restart, 0, "R Restart", x, kRowTwo, 8.0F);
+    gd::ui::ChipRow two(24.0F + app.hud.width("SPEED", gd::Hud::Style::Bold), kRowTwo, kChipH);
+    for (std::size_t i = 0; i < kRates.size(); ++i) add(two, Kind::Rate, i, kRateLabels[i], i == 0 ? 12.0F : 8.0F);
+    two.gap(12.0F + app.hud.width("steps/s"));
+    add(two, Kind::Pause, 0, "SPACE Pause", 16.0F);
+    add(two, Kind::Step, 0, "N Step", 8.0F);
+    add(two, Kind::Restart, 0, "R Restart", 8.0F);
 }
 
 void drawChip(App& app, const Chip& c) {
-    SDL_Renderer* r = app.renderer;
-    const bool on = active(app, c);
-    const bool hot = inside(app.mouse, c.rect);
-    gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : (hot ? gd::kTealSoft : gd::kWhite), gd::kInk);
-    const float ty = c.rect.y + (c.rect.h - app.hud.lineHeight(gd::Hud::Style::Bold)) / 2.0F;
-    app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, ty, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+    gd::ui::drawChip(app.renderer, app.hud, c.rect, c.label, {.on = active(app, c), .hot = inside(app.mouse, c.rect)});
 }
 
 /// Colors to pixels: one pixel per cell, scaled up with nearest-neighbor when drawn. Rows are addressed by pitch.

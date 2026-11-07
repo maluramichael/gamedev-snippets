@@ -24,6 +24,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -127,27 +128,19 @@ void layoutChips(App& app) {
                                            {Act::Sparks, "5 Sparks", 8.0F},
                                            {Act::Impact, "6 Impact", 8.0F},
                                            {Act::Number, "7 Number", 8.0F}}};
-    float x = 40.0F;
-    for (const Def& d : effects) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.effectChips.push_back({d.act, d.label, SDL_FRect{x, 396.0F, w, kChipH}});
-        x += w;
-    }
+    gd::ui::ChipRow effectRow(40.0F, 396.0F, kChipH);
+    for (const Def& d : effects) app.effectChips.push_back({d.act, d.label, effectRow.gap(d.gapBefore).add(app.hud, d.label)});
     constexpr std::array<Def, 6> modes{{{Act::None, "0 None", 0.0F},
                                          {Act::All, "A All", 8.0F},
                                          {Act::Overdo, "O Overdo shake", 24.0F},
                                          {Act::Input, "I Stop keeps input", 8.0F},
                                          {Act::Slow, "T Slow-mo", 24.0F},
                                          {Act::Reduce, "M Reduce motion", 8.0F}}};
-    x = 40.0F;
+    gd::ui::ChipRow modeRow(40.0F, 442.0F, kChipH);
     for (const Def& d : modes) {
-        x += d.gapBefore;
         // The input chip changes its label, so reserve the wider one.
         const char* widest = d.act == Act::Input ? "I Stop keeps input" : d.label;
-        const float w = app.hud.width(widest, gd::Hud::Style::Bold) + 24.0F;
-        app.modeChips.push_back({d.act, d.label, SDL_FRect{x, 442.0F, w, kChipH}});
-        x += w;
+        app.modeChips.push_back({d.act, d.label, modeRow.gap(d.gapBefore).add(app.hud, widest)});
     }
 }
 
@@ -515,7 +508,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button == SDL_BUTTON_LEFT) {
                 for (const auto* chips : {&app.effectChips, &app.modeChips}) {
                     for (const Chip& c : *chips) {
-                        if (SDL_PointInRectFloat(&p, &c.rect)) {
+                        if (gd::ui::inside(p, c.rect)) {
                             apply(app, c.act);
                             return SDL_APP_CONTINUE;
                         }

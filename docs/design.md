@@ -106,7 +106,10 @@ Code: `common/ui.hpp`. One component for buttons, toggles and mode switches.
 * Standard keys: `Space` pause/resume, `N` single step, `R` reset or new seed, `1` to `9` modes or presets, `,` `.` scrub.
   Every chip has a key, every key is on a chip.
 * A chip whose naive/problem state is on may be orange instead of teal (the demo then shows the bad version). Say so in the
-  demo's hint, never use it for a plain toggle.
+  demo's hint, never use it for a plain toggle. In code: `{.on = naive, .fill = gd::kOrange}`. `ChipState` also has `.edge`
+  and `.ink` overrides; use them only for this case, not to invent a new chip look.
+* Layout: `gd::ui::ChipRow` places chips (`add` = label width + padding, `gap` = extra space, `newRow`, `x()` = cursor for a
+  label between chips). Hit-test with `gd::ui::inside`.
 
 ### Slider
 

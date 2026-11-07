@@ -24,6 +24,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -223,33 +224,34 @@ float centered(const App& app, std::string_view s, float x, float w, gd::Hud::St
 // Chips
 // ---------------------------------------------------------------------------------------------------------------
 
-void addChip(App& app, Action action, std::string label, float& x, float y, float gap = 8.0F) {
-    const float w = app.hud.width(label, gd::Hud::Style::Bold) + 24.0F;
-    app.chips.push_back({action, std::move(label), SDL_FRect{x, y, w, kChipH}});
-    x += w + gap;
+void addChip(App& app, gd::ui::ChipRow& row, Action action, std::string label, float gapBefore = 8.0F) {
+    const SDL_FRect rect = row.gap(gapBefore).add(app.hud, label);
+    app.chips.push_back({action, std::move(label), rect});
 }
 
 void layoutChips(App& app) {
-    float x = 40.0F;
-    addChip(app, Action::ViewEasing, "Easing", x, kBottomY);
-    addChip(app, Action::ViewChain, "Tween<T>", x, kBottomY, 24.0F);
-    const float afterTabs = x;
-    addChip(app, Action::VarIn, "1 in", x, kBottomY);
-    addChip(app, Action::VarOut, "2 out", x, kBottomY);
-    addChip(app, Action::VarInOut, "3 inOut", x, kBottomY);
-    x = afterTabs;
-    addChip(app, Action::Restart, "R restart", x, kBottomY);
-    addChip(app, Action::StepReal, "1 real dt", x, kBottomY);
-    addChip(app, Action::StepFps20, "2 20 fps", x, kBottomY);
-    addChip(app, Action::StepFps5, "3 5 fps", x, kBottomY);
-    x = kPanelX + 14.0F;
-    addChip(app, Action::Dur0, "0.5 s", x, 310.0F);
-    addChip(app, Action::Dur1, "1 s", x, 310.0F);
-    addChip(app, Action::Dur2, "2 s", x, 310.0F);
-    x = kPanelX + 14.0F;
-    addChip(app, Action::Loop, "loop", x, 350.0F);
-    addChip(app, Action::Once, "once", x, 350.0F);
-    addChip(app, Action::Play, "play", x, 350.0F);
+    gd::ui::ChipRow tabs(40.0F, kBottomY, kChipH);
+    addChip(app, tabs, Action::ViewEasing, "Easing", 0.0F);
+    addChip(app, tabs, Action::ViewChain, "Tween<T>");
+    const SDL_FRect lastTab = app.chips.back().rect;
+    const float afterTabs = lastTab.x + lastTab.w + 24.0F;
+    gd::ui::ChipRow variants(afterTabs, kBottomY, kChipH);
+    addChip(app, variants, Action::VarIn, "1 in", 0.0F);
+    addChip(app, variants, Action::VarOut, "2 out");
+    addChip(app, variants, Action::VarInOut, "3 inOut");
+    gd::ui::ChipRow steps(afterTabs, kBottomY, kChipH);
+    addChip(app, steps, Action::Restart, "R restart", 0.0F);
+    addChip(app, steps, Action::StepReal, "1 real dt");
+    addChip(app, steps, Action::StepFps20, "2 20 fps");
+    addChip(app, steps, Action::StepFps5, "3 5 fps");
+    gd::ui::ChipRow durations(kPanelX + 14.0F, 310.0F, kChipH);
+    addChip(app, durations, Action::Dur0, "0.5 s", 0.0F);
+    addChip(app, durations, Action::Dur1, "1 s");
+    addChip(app, durations, Action::Dur2, "2 s");
+    gd::ui::ChipRow modes(kPanelX + 14.0F, 350.0F, kChipH);
+    addChip(app, modes, Action::Loop, "loop", 0.0F);
+    addChip(app, modes, Action::Once, "once");
+    addChip(app, modes, Action::Play, "play");
 }
 
 bool chipVisible(const App& app, Action action) {
@@ -678,8 +680,7 @@ void drawFrame(App& app) {
     for (const Chip& chip : app.chips) {
         if (!chipVisible(app, chip.action)) continue;
         const bool on = chipActive(app, chip.action);
-        gd::card(r, chip.rect.x, chip.rect.y, chip.rect.w, chip.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, centered(app, chip.label, chip.rect.x, chip.rect.w, gd::Hud::Style::Bold), chip.rect.y + 6.0F, chip.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, chip.rect, chip.label, {.on = on});
     }
     if (app.view == View::Easing) {
         app.hud.text(r, 530.0F, kBottomY + 6.0F, "arrows pick  Space play  Tab view", gd::kMuted);
@@ -727,7 +728,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& chip : app.chips) {
-                if (chipVisible(app, chip.action) && SDL_PointInRectFloat(&p, &chip.rect)) {
+                if (chipVisible(app, chip.action) && gd::ui::inside(p, chip.rect)) {
                     apply(app, chip.action);
                     return SDL_APP_CONTINUE;
                 }

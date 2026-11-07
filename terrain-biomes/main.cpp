@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -125,17 +126,14 @@ void layoutChips(App& app) {
                                     {Action::ModeBoth, "6 Height + moisture", kRowB, 8.0F},
                                     {Action::Hard, "7 Hard edges", kRowB, 24.0F},
                                     {Action::Soft, "8 Soft edges", kRowB, 8.0F}}};
-    float x = 20.0F;
-    float lastRow = 0.0F;
+    gd::ui::ChipRow row(20.0F, kRowA, kChipH);
+    float lastRow = kRowA;
     for (const Def& d : defs) {
         if (d.row != lastRow) {
-            x = 20.0F;
+            row.newRow(d.row);
             lastRow = d.row;
         }
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, d.row, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -338,9 +336,7 @@ void drawScene(App& app) {
     app.hud.text(r, 632.0F, 333.0F, line, app.biomeCount <= 4 ? gd::kOrange : gd::kTealDark, gd::Hud::Style::Bold);
 
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 3.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
     }
     for (const Slider& s : app.sliders) drawSlider(app, s);
     app.hud.text(r, 660.0F, 490.0F, "hover the map to probe", gd::kMuted);
@@ -400,7 +396,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.mouse = p;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) apply(app, c.action);
+                if (gd::ui::inside(p, c.rect)) apply(app, c.action);
             }
             for (std::size_t i = 0; i < app.sliders.size(); ++i) {
                 const SDL_FRect grab{app.sliders[i].track.x - 8.0F, app.sliders[i].track.y - 10.0F, app.sliders[i].track.w + 16.0F, 30.0F};

@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -163,18 +164,13 @@ void layoutChips(App& app) {
 
 void drawChip(App& app, const Chip& c) {
     SDL_Renderer* r = app.renderer;
-    const bool on = active(app, c.action);
-    const bool can = enabled(app, c.action);
-    gd::Color fill = on ? gd::kTeal : gd::kWhite;
-    gd::Color edge = gd::kInk;
-    gd::Color ink = on ? gd::kWhite : gd::kInk;
-    if (!can) {
-        fill = gd::kPaper;
-        edge = kMutedSoft;
-        ink = kMutedSoft;
+    if (enabled(app, c.action)) {
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
+        return;
     }
-    gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, edge);
-    app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, ink, gd::Hud::Style::Bold);
+    // Disabled chips use the softer muted color (alpha 120), not the opaque kMuted of drawChip.
+    gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, gd::kPaper, kMutedSoft);
+    app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, kMutedSoft, gd::Hud::Style::Bold);
 }
 
 void drawStepper(App& app, float x, const char* label, const std::string& value, bool can) {
@@ -385,7 +381,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     break;
                 }

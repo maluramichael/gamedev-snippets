@@ -20,6 +20,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -93,20 +94,17 @@ void toggleShown(App& app, std::size_t method) {
 }
 
 void layoutChips(App& app) {
-    float x = 24.0F;
-    auto add = [&](Kind kind, std::size_t index, const char* label, float y, float gapBefore) {
-        x += gapBefore;
-        const float w = app.hud.width(label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({kind, index, SDL_FRect{x, y, w, y == kChipY ? kChipH : 30.0F}});
-        x += w;
+    gd::ui::ChipRow top(24.0F, kChipY, kChipH);
+    gd::ui::ChipRow shown(24.0F, kShowChipY, 30.0F);
+    auto add = [&](gd::ui::ChipRow& row, Kind kind, std::size_t index, const char* label, float gapBefore) {
+        app.chips.push_back({kind, index, row.gap(gapBefore).add(app.hud, label)});
     };
-    add(Kind::Play, 0, "Space Pause", kChipY, 0.0F);
-    add(Kind::Restart, 0, "R Restart", kChipY, 8.0F);
+    add(top, Kind::Play, 0, "Space Pause", 0.0F);
+    add(top, Kind::Restart, 0, "R Restart", 8.0F);
     static const std::array<const char*, 5> dtLabels{"dt 0.02", "dt 0.05", "dt 0.10", "dt 0.20", "dt 0.40"};
-    for (std::size_t i = 0; i < kDts.size(); ++i) add(Kind::Dt, i, dtLabels[i], kChipY, i == 0 ? 32.0F : 8.0F);
-    x = 24.0F;
+    for (std::size_t i = 0; i < kDts.size(); ++i) add(top, Kind::Dt, i, dtLabels[i], i == 0 ? 32.0F : 8.0F);
     static const std::array<const char*, im::kMethods> showLabels{"1 explicit Euler", "2 semi-implicit Euler", "3 Verlet", "4 RK4"};
-    for (std::size_t m = 0; m < im::kMethods; ++m) add(Kind::Show, m, showLabels[m], kShowChipY, m == 0 ? 0.0F : 8.0F);
+    for (std::size_t m = 0; m < im::kMethods; ++m) add(shown, Kind::Show, m, showLabels[m], m == 0 ? 0.0F : 8.0F);
 }
 
 void apply(App& app, const Chip& chip) {

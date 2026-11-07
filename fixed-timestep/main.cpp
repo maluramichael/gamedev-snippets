@@ -16,6 +16,7 @@
 #include <cstring>
 
 #include "hud.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -99,13 +100,13 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
     if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
         const SDL_FPoint p{event->button.x, event->button.y};
         const SDL_FRect stallRect = stallButton();
-        if (SDL_PointInRectFloat(&p, &stallRect)) {
+        if (gd::ui::inside(p, stallRect)) {
             app.stall = 0.5;
         } else {
             bool onChip = false;
             for (int i = 0; i < 4; ++i) {
                 const SDL_FRect c = chip(i);
-                if (SDL_PointInRectFloat(&p, &c)) {
+                if (gd::ui::inside(p, c)) {
                     app.rateIndex = i;
                     onChip = true;
                 }
@@ -180,10 +181,8 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     app.hud.text(r, kLeft, 484.0F, "logic rate:", gd::kMuted);
     for (int i = 0; i < 4; ++i) {
         const SDL_FRect c = chip(i);
-        const bool active = i == app.rateIndex;
-        gd::card(r, c.x, c.y, c.w, c.h, active ? gd::kTeal : gd::kWhite, gd::kInk);
         SDL_snprintf(text, sizeof text, "%d", kRates[static_cast<std::size_t>(i)]);
-        app.hud.text(r, c.x + (c.w - app.hud.width(text, gd::Hud::Style::Bold)) / 2.0F, c.y + 6.0F, text, active ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c, text, {.on = i == app.rateIndex});
     }
     const SDL_FRect s = stallButton();
     gd::card(r, s.x, s.y, s.w, s.h, gd::kWhite, gd::kOrange);

@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -172,17 +173,14 @@ void layoutChips(App& app) {
                                     {Act::Logistic, "6 Logistic", 8.0F, 1},
                                     {Act::ScenarioNight, "7 Night, empty larder", 0.0F, 2},
                                     {Act::ScenarioEager, "8 Eager but starving", 8.0F, 2}}};
-    float x = kChipX;
-    int row = 0;
+    gd::ui::ChipRow chipRow(kChipX, kChipRows[0], kChipH);
+    int current = 0;
     for (const Def& d : defs) {
-        if (d.row != row) {
-            row = d.row;
-            x = kChipX;
+        if (d.row != current) {
+            current = d.row;
+            chipRow.newRow(kChipRows[current]);
         }
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.act, d.label, SDL_FRect{x, kChipRows[row], w, kChipH}});
-        x += w;
+        app.chips.push_back({d.act, d.label, chipRow.gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -454,8 +452,7 @@ void drawChips(App& app) {
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.act);
         const std::string label = chipLabel(app, c);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        text(app, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, label.c_str(), on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, label, {.on = on});
     }
 }
 
@@ -523,7 +520,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const float x = event->button.x;
             const float y = event->button.y;
             for (const Chip& c : app.chips) {
-                if (inRect(c.rect, x, y)) {
+                if (gd::ui::inside(SDL_FPoint{x, y}, c.rect)) {
                     apply(app, c.act);
                     return SDL_APP_CONTINUE;
                 }

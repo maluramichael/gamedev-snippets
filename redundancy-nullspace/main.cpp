@@ -23,6 +23,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -115,13 +116,8 @@ void layoutChips(App& app) {
                                    {Action::Shake, "S Shake", 6.0F},
                                    {Action::Auto, "A Auto", 6.0F},
                                    {Action::Reset, "R Reset", 6.0F}}};
-    float x = 24.0F;
-    for (const Def& d : defs) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, kChipY, w, kChipH}});
-        x += w;
-    }
+    gd::ui::ChipRow row(24.0F, kChipY, kChipH);
+    for (const Def& d : defs) app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
 }
 
 void clearReadouts(App& app) {
@@ -453,12 +449,13 @@ void drawScene(App& app) {
     app.hud.text(r, 24.0F, 450.0F, "drag a joint: hand stays   drag elsewhere: move target", gd::kMuted);
 
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c.action);
-        const bool naive = c.action == Action::Project && !app.projected;
-        const gd::Color fill = on ? gd::kTeal : (naive ? gd::kOrange : gd::kWhite);
-        const gd::Color ink = (on || naive) ? gd::kWhite : gd::kInk;
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, naive ? gd::kOrange : gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, ink, gd::Hud::Style::Bold);
+        if (c.action == Action::Project && !app.projected) {
+            // Without the projection the chip warns in orange (fill and edge), which drawChip has no state for.
+            gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, gd::kOrange, gd::kOrange);
+            app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, gd::kWhite, gd::Hud::Style::Bold);
+        } else {
+            gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c.action)});
+        }
     }
 }
 
@@ -506,7 +503,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

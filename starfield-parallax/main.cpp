@@ -26,6 +26,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -533,13 +534,9 @@ void drawScene(App& app) {
 }
 
 void layoutChips(App& app) {
-    float x = 24.0F;
+    gd::ui::ChipRow row(24.0F, kRowOneY, kChipH);
     auto add = [&](Action action, int value, const char* label, float gapBefore) {
-        x += gapBefore;
-        const float w = app.hud.width(label, gd::Hud::Style::Bold) + 24.0F;
-        const float y = (action == Action::Steer || action == Action::TopView || action == Action::PopIn || action == Action::SkipNear || action == Action::Restart) ? kRowTwoY : kRowOneY;
-        app.chips.push_back({action, value, label, SDL_FRect{x, y, w, kChipH}});
-        x += w;
+        app.chips.push_back({action, value, label, row.gap(gapBefore).add(app.hud, label)});
     };
     add(Action::Model, 0, "1 Layers (naive)", 0.0F);
     add(Action::Model, 1, "2 Perspective", 8.0F);
@@ -547,7 +544,7 @@ void layoutChips(App& app) {
     add(Action::Speed, 1, "4 Cruise", 8.0F);
     add(Action::Speed, 2, "5 Warp", 8.0F);
     add(Action::Streaks, 0, "S Streaks", 24.0F);
-    x = 80.0F;
+    row.newRow(kRowTwoY).gap(56.0F);
     add(Action::Steer, 1, "M Mouse", 0.0F);
     add(Action::Steer, 0, "A Auto", 8.0F);
     add(Action::TopView, 0, "T Top view", 20.0F);
@@ -604,7 +601,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action, c.value);
                     return SDL_APP_CONTINUE;
                 }

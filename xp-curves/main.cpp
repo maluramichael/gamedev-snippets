@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -130,12 +131,10 @@ void setFamily(App& app, xpc::Family f) {
 // ---- chips ------------------------------------------------------------------------------------------------------
 
 void layoutChips(App& app) {
-    float x = 12.0F;
+    gd::ui::ChipRow top(12.0F, 38.0F, kChipH, 20.0F);
     auto add = [&](Action action, int value, std::string label, float gapBefore) {
-        x += gapBefore;
-        const float w = app.hud.width(label, gd::Hud::Style::Bold) + 20.0F;
-        app.chips.push_back({action, value, std::move(label), SDL_FRect{x, 38.0F, w, kChipH}});
-        x += w;
+        const SDL_FRect rect = top.gap(gapBefore).add(app.hud, label);
+        app.chips.push_back({action, value, std::move(label), rect});
     };
     add(Action::Family, 0, "1 Linear", 0.0F);
     add(Action::Family, 1, "2 Poly", 6.0F);
@@ -143,17 +142,15 @@ void layoutChips(App& app) {
     add(Action::Family, 3, "4 RuneScape", 6.0F);
     add(Action::Family, 4, "5 Table", 6.0F);
     add(Action::LogY, 0, "L Log y", 18.0F);
-    x += 18.0F + app.hud.width("levels") + 8.0F;
+    top.gap(18.0F + app.hud.width("levels") + 8.0F);
     add(Action::Levels, 30, "30", 0.0F);
     add(Action::Levels, 60, "60", 6.0F);
     add(Action::Levels, 99, "99", 6.0F);
 
-    x = 12.0F + app.hud.width("play speed") + 10.0F;
+    gd::ui::ChipRow bottom(12.0F + app.hud.width("play speed") + 10.0F, 474.0F, kChipH, 20.0F);
     auto addBottom = [&](Action action, int value, std::string label, float gapBefore) {
-        x += gapBefore;
-        const float w = app.hud.width(label, gd::Hud::Style::Bold) + 20.0F;
-        app.chips.push_back({action, value, std::move(label), SDL_FRect{x, 474.0F, w, kChipH}});
-        x += w;
+        const SDL_FRect rect = bottom.gap(gapBefore).add(app.hud, label);
+        app.chips.push_back({action, value, std::move(label), rect});
     };
     addBottom(Action::Speed, 1, "x1", 0.0F);
     addBottom(Action::Speed, 10, "x10", 6.0F);
@@ -475,8 +472,7 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         if (c.rect.y > 100.0F) continue;
         const bool on = isActive(app, c);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + 10.0F, c.rect.y + 3.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = on});
     }
     app.hud.text(r, app.chips[6].rect.x - app.hud.width("levels") - 8.0F, 42.0F, "levels", gd::kMuted);
 
@@ -544,8 +540,7 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         if (c.rect.y < 100.0F) continue;
         const bool on = isActive(app, c);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + 10.0F, c.rect.y + 3.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = on});
     }
     app.hud.text(r, 948.0F - app.hud.width("x1 = 1 s is 1 h of play"), 482.0F, "x1 = 1 s is 1 h of play", gd::kMuted);
     app.hud.text(r, 12.0F, 448.0F, "hover: read a level   drag: sliders   keys: 1-5 L Space R", gd::kMuted);
@@ -614,7 +609,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.mouse = p;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c);
                     return SDL_APP_CONTINUE;
                 }

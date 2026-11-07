@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -310,7 +311,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
         const SDL_FPoint p{event->button.x, event->button.y};
         const Layout layout = makeLayout(app);
         for (const Chip& c : layout.chips) {
-            if (SDL_PointInRectFloat(&p, &c.rect)) {
+            if (gd::ui::inside(p, c.rect)) {
                 apply(app, c);
                 return SDL_APP_CONTINUE;
             }
@@ -380,9 +381,14 @@ SDL_AppResult SDL_AppIterate(void* appstate) {
     const Layout layout = makeLayout(app);
     for (const Label& l : layout.labels) app.hud.text(r, l.x, l.y + 4.0F, l.text, gd::kMuted);
     for (const Chip& c : layout.chips) {
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, c.active ? gd::kTeal : gd::kWhite, c.accent ? gd::kOrange : gd::kInk);
-        const gd::Color ink = c.active ? gd::kWhite : (c.accent ? gd::kOrange : gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, ink, gd::Hud::Style::Bold);
+        if (c.accent) {
+            // The destructive chip has an orange edge and label, which drawChip has no state for.
+            gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, c.active ? gd::kTeal : gd::kWhite, gd::kOrange);
+            const gd::Color ink = c.active ? gd::kWhite : gd::kOrange;
+            app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, ink, gd::Hud::Style::Bold);
+        } else {
+            gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = c.active});
+        }
     }
     const char* hint = dynamicCount + 4 >= kMaxBodies ? "limit reached" : "click: spawn   drag: pull";
     app.hud.text(r, kWidth - 40.0F - app.hud.width(hint), 496.0F, hint, dynamicCount + 4 >= kMaxBodies ? gd::kOrange : gd::kMuted);

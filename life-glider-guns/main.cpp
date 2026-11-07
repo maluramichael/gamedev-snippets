@@ -20,6 +20,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -193,11 +194,15 @@ void layoutChips(App& app) {
                                     {Action::Speed, 2, 13},
                                     {Action::Collide, 2, 15},
                                     {Action::Reset, 2, 7}}};
-    float x[3] = {16.0F, 16.0F, 16.0F};
+    gd::ui::ChipRow row(16.0F, kChipRows[0], kChipH);
+    int current = 0;
     for (const Def& d : defs) {
-        const float w = static_cast<float>(d.chars) * 10.0F + 24.0F;
-        app.chips.push_back({d.action, d.row, d.chars, SDL_FRect{x[d.row], kChipRows[d.row], w, kChipH}});
-        x[d.row] += w + 8.0F;
+        if (d.row != current) {
+            current = d.row;
+            row.newRow(kChipRows[d.row]);
+        }
+        app.chips.push_back({d.action, d.row, d.chars, row.place(static_cast<float>(d.chars) * 10.0F + 24.0F)});
+        row.gap(8.0F);
     }
 }
 
@@ -422,7 +427,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (left) {
                 bool onChip = false;
                 for (const Chip& c : app.chips) {
-                    if (SDL_PointInRectFloat(&p, &c.rect)) {
+                    if (gd::ui::inside(p, c.rect)) {
                         apply(app, c.action);
                         onChip = true;
                     }

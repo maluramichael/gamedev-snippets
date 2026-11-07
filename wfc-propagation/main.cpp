@@ -31,6 +31,7 @@
 #include "art.hpp"
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -189,12 +190,10 @@ struct Def {
 };
 
 void layoutRow(App& app, const std::vector<Def>& defs, float y) {
-    float x = kChipX;
+    gd::ui::ChipRow row(kChipX, y, kChipH);
     for (const Def& d : defs) {
-        x += d.gapBefore;
         const float w = std::max(app.hud.width(d.a, gd::Hud::Style::Bold), app.hud.width(d.b, gd::Hud::Style::Bold)) + 16.0F;
-        app.chips.push_back({d.action, d.a, d.b, SDL_FRect{x, y, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.a, d.b, row.gap(d.gapBefore).place(w)});
     }
 }
 
@@ -504,9 +503,7 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         const bool on = chipActive(app, c.action);
         const char* label = chipLabel(app, c);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 3.0F, label, on ? gd::kWhite : gd::kInk,
-                     gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, label, {.on = on});
     }
 
     drawTable(app);
@@ -565,7 +562,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.mouse = p;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

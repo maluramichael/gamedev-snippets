@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -143,18 +144,16 @@ void layoutChips(App& app) {
                                    {Action::Steps, "S Steps: 6", 8.0F, kChipRow2},
                                    {Action::Ridged, "R Ridged", 24.0F, kChipRow2},
                                    {Action::Naive, "N Naive", 24.0F, kChipRow2}}};
-    float x = 24.0F;
+    gd::ui::ChipRow chipRow(24.0F, kChipRow1, kChipH);
     float row = kChipRow1;
     for (const Def& d : defs) {
         if (d.row != row) {
             row = d.row;
-            x = 24.0F;
+            chipRow.newRow(d.row);
         }
-        x += d.gapBefore;
         // Widths are fixed for the longest label of a chip, so the row does not shift when "5" becomes "10".
         const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F + (d.action == Action::Steps ? 10.0F : 0.0F);
-        app.chips.push_back({d.action, SDL_FRect{x, d.row, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, chipRow.gap(d.gapBefore).place(w)});
     }
 }
 
@@ -440,11 +439,13 @@ void drawChips(App& app) {
     SDL_Renderer* r = app.renderer;
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
-        const bool naiveChip = c.action == Action::Naive;
-        const gd::Color fill = on ? (naiveChip ? gd::kOrange : gd::kTeal) : gd::kWhite;
         const std::string label = chipLabel(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 5.0F, label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        if (on && c.action == Action::Naive) {
+            gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, gd::kOrange, gd::kInk);
+            app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 5.0F, label, gd::kWhite, gd::Hud::Style::Bold);
+        } else {
+            gd::ui::drawChip(r, app.hud, c.rect, label, {.on = on});
+        }
     }
 }
 
@@ -524,7 +525,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouse = p;
             app.lastMouse = p;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

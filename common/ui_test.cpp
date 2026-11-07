@@ -102,6 +102,54 @@ void testChipColors() {
     assert(fillIs(cv, chip, gd::kPaper));  // disabled wins over everything
 }
 
+void testChipColorOverrides() {
+    Canvas cv;
+    const SDL_FRect chip{10.0F, 10.0F, 120.0F, 34.0F};
+
+    cv.clear();
+    gd::ui::drawChip(cv.renderer, cv.hud, chip, "Chip", {.on = true, .fill = gd::kOrange});
+    assert(fillIs(cv, chip, gd::kOrange));  // the override replaces the teal of the selected state
+
+    cv.clear();
+    gd::ui::drawChip(cv.renderer, cv.hud, chip, "Chip", {.enabled = false, .fill = gd::kWhite});
+    assert(fillIs(cv, chip, gd::kWhite));  // a disabled chip with a white fill, as some demos draw it
+
+    // The edge color shows on the left border column, the label color shows on some pixel inside.
+    cv.clear();
+    gd::ui::drawChip(cv.renderer, cv.hud, chip, "Chip", {.edge = gd::kOrange});
+    const SDL_Color edge = cv.at(static_cast<int>(chip.x), static_cast<int>(chip.y) + 10);
+    assert(sameColor(edge.r, edge.g, edge.b, gd::kOrange));
+
+    cv.clear();
+    gd::ui::drawChip(cv.renderer, cv.hud, chip, "WWWW", {.ink = gd::kOrange});
+    bool foundInk = false;
+    for (int y = static_cast<int>(chip.y) + 3; y < static_cast<int>(chip.y + chip.h) - 3 && !foundInk; ++y) {
+        for (int x = static_cast<int>(chip.x) + 3; x < static_cast<int>(chip.x + chip.w) - 3; ++x) {
+            const SDL_Color p = cv.at(x, y);
+            if (sameColor(p.r, p.g, p.b, gd::kOrange)) {
+                foundInk = true;
+                break;
+            }
+        }
+    }
+    assert(foundInk);
+
+    cv.clear();
+    gd::ui::drawChip(cv.renderer, cv.hud, chip, "Chip", {.on = true});
+    assert(fillIs(cv, chip, gd::kTeal));  // without overrides nothing changed
+}
+
+void testChipRowExposesTheCursor() {
+    gd::ui::ChipRow row(16.0F, 0.0F, 30.0F);
+    assert(near(row.x(), 16.0F));
+    row.place(50.0F);
+    assert(near(row.x(), 66.0F));
+    row.gap(10.0F);
+    assert(near(row.x(), 76.0F));  // the label that sits here starts at 76
+    row.newRow(40.0F);
+    assert(near(row.x(), 16.0F));
+}
+
 void testChipLabelIsCenteredAndInsideTheChip() {
     Canvas cv;
     const SDL_FRect chip{10.0F, 10.0F, 120.0F, 34.0F};
@@ -143,6 +191,8 @@ int main() {
     testGapIsAdditiveAndMayBeZero();
     testInside();
     testChipColors();
+    testChipColorOverrides();
+    testChipRowExposesTheCursor();
     testChipLabelIsCenteredAndInsideTheChip();
     testChipRowAddUsesLabelWidth();
     std::puts("ui tests passed");

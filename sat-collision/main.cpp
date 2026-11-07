@@ -24,6 +24,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -111,13 +112,15 @@ void layoutChips(App& app) {
                                    {Action::AutoAxis, "A Auto axis", 1, 24.0F},
                                    {Action::NextAxis, "< > Axis", 1, 8.0F},
                                    {Action::Push, "Space Push B out", 1, 24.0F}}};
-    float x[2] = {40.0F, 40.0F};
+    gd::ui::ChipRow row(40.0F, 458.0F, kChipH);
+    int current = 0;
     for (const Def& d : defs) {
-        const auto row = static_cast<std::size_t>(d.row);
-        x[row] += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x[row], 458.0F + d.row * 40.0F, w, kChipH}});
-        x[row] += w;
+        const int defRow = static_cast<int>(d.row);
+        if (defRow != current) {
+            current = defRow;
+            row.newRow(458.0F + d.row * 40.0F);
+        }
+        app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -402,10 +405,12 @@ void drawScene(App& app) {
 
     for (const Chip& c : app.chips) {
         const bool on = active(app, c.action);
-        const gd::Color fill = on ? gd::kTeal : (isMistakeSwitch(c.action) ? gd::kOrange : gd::kWhite);
-        const bool lit = on || isMistakeSwitch(c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, fill, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, lit ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        if (isMistakeSwitch(c.action) && !on) {
+            gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, gd::kOrange, gd::kInk);
+            app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label, gd::kWhite, gd::Hud::Style::Bold);
+        } else {
+            gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = on});
+        }
     }
 }
 
@@ -454,7 +459,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             const SDL_FPoint p{event->button.x, event->button.y};
             app.mouse = {static_cast<double>(p.x), static_cast<double>(p.y)};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

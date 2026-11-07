@@ -25,6 +25,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -175,15 +176,12 @@ void layoutChips(App& app) {
                                    {Action::EngineBits, "6 64 cells per word", 8.0F, kRow2},
                                    {Action::Pause, "Space Pause", 24.0F, kRow2},
                                    {Action::Restart, "R Restart", 8.0F, kRow2}}};
-    float x = 0.0F;
-    float lastY = -1.0F;
+    gd::ui::ChipRow row(96.0F, kRow1, kChipH);
+    float lastY = kRow1;
     for (const Def& d : defs) {
-        if (d.y != lastY) x = 96.0F;
+        if (d.y != lastY) row.newRow(d.y);
         lastY = d.y;
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{x, d.y, w, kChipH}});
-        x += w;
+        app.chips.push_back({d.action, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -385,7 +383,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     break;  // a restart rebuilds state, never act on a second chip with the same click
                 }

@@ -28,6 +28,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -192,13 +193,8 @@ void layoutChips(App& app) {
                                    {Action::AllAtOnce, "1 All at once", 14.0F},
                                    {Action::InPlace, "2 In place", 6.0F},
                                    {Action::Speed, "S Speed 30/s", 14.0F}}};
-    float x = kDiagX;
-    for (const Def& d : defs) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.widest, gd::Hud::Style::Bold) + 16.0F;
-        app.chips.push_back({d.action, SDL_FRect{x, kChipY, w, kChipH}});
-        x += w;
-    }
+    gd::ui::ChipRow row(kDiagX, kChipY, kChipH, 16.0F);
+    for (const Def& d : defs) app.chips.push_back({d.action, row.gap(d.gapBefore).add(app.hud, d.widest)});
 }
 
 void setUpdate(App& app, Update update) {
@@ -383,10 +379,7 @@ void drawScene(App& app) {
     drawChart(app);
 
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c.action);
-        const std::string label = labelFor(app, c.action);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 5.0F, label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, labelFor(app, c.action), {.on = active(app, c.action)});
     }
 }
 
@@ -438,7 +431,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouseX = p.x;
             app.mouseY = p.y;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

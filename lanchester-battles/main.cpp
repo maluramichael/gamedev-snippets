@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -175,15 +176,16 @@ void layoutChips(App& app) {
                                     {Action::Speed, 2, 24.0F},
                                     {Action::Pause, 2, 8.0F},
                                     {Action::Restart, 2, 8.0F}}};
-    std::array<float, 3> x{kFieldX, kFieldX, kFieldX};
+    gd::ui::ChipRow row(kFieldX, kChipRowY[0], kChipH);
+    int current = 0;
     for (const Def& d : defs) {
-        const auto row = static_cast<std::size_t>(d.row);
-        x[row] += d.gapBefore;
+        if (d.row != current) {
+            current = d.row;
+            row.newRow(kChipRowY[static_cast<std::size_t>(d.row)]);
+        }
         const std::string label = chipLabel(app, d.action);
         const char* widest = widestLabel(d.action);
-        const float w = app.hud.width(widest != nullptr ? widest : label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, SDL_FRect{x[row], kChipRowY[row], w, kChipH}, label});
-        x[row] += w;
+        app.chips.push_back({d.action, row.gap(d.gapBefore).add(app.hud, widest != nullptr ? widest : label), label});
     }
 }
 
@@ -669,7 +671,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect) && !disabled(app, c.action)) {
+                if (gd::ui::inside(p, c.rect) && !disabled(app, c.action)) {
                     apply(app, c.action);
                     break;
                 }

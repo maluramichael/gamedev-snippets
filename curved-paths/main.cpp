@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -130,13 +131,8 @@ void layoutChips(App& app) {
                                    {Action::Seg2, "5 N=32", 8.0F},
                                    {Action::Width, "W Width 120", 24.0F},
                                    {Action::Reset, "R Reset", 8.0F}}};
-    float x = 40.0F;
-    for (const Def& d : defs) {
-        x += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, SDL_FRect{x, kChipY, w, kChipH}});
-        x += w;
-    }
+    gd::ui::ChipRow row(40.0F, kChipY, kChipH);
+    for (const Def& d : defs) app.chips.push_back({d.action, row.gap(d.gapBefore).add(app.hud, d.label)});
 }
 
 std::string chipLabel(const App& app, Action a) {
@@ -390,9 +386,7 @@ void drawScene(App& app, const Scene& s) {
     for (const Chip& chip : app.chips) {
         const bool on = active(app, chip.action);
         const std::string label = chipLabel(app, chip.action);
-        gd::card(r, chip.rect.x, chip.rect.y, chip.rect.w, chip.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, chip.rect.x + (chip.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, chip.rect.y + 6.0F, label, on ? gd::kWhite : gd::kInk,
-                     gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, chip.rect, label, {.on = on});
     }
 }
 
@@ -442,7 +436,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             app.mouse = {static_cast<double>(p.x), static_cast<double>(p.y)};
             bool onChip = false;
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     onChip = true;
                 }

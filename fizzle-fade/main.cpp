@@ -22,6 +22,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -241,13 +242,8 @@ void layoutChips(App& app) {
                                    {Action::Speed, 2, "6 Fast", 8.0F},
                                    {Action::Restart, 0, "R Restart", 20.0F},
                                    {Action::Pause, 0, "P Pause", 8.0F}}};
-    float x = 30.0F;
-    for (const Def& d : defs) {
-        x += d.gapBefore;
-        const float width = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.value, d.label, SDL_FRect{x, kChipY, width, kChipH}});
-        x += width;
-    }
+    gd::ui::ChipRow row(30.0F, kChipY, kChipH);
+    for (const Def& d : defs) app.chips.push_back({d.action, d.value, d.label, row.gap(d.gapBefore).add(app.hud, d.label)});
 }
 
 void uploadIfDirty(Panel& p, int w) {
@@ -352,9 +348,7 @@ void drawScene(App& app) {
     for (const Chip& c : app.chips) {
         const bool on = active(app, c);
         const std::string label = c.action == Action::Pause && app.paused ? "P Play" : c.label;
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, label, on ? gd::kWhite : gd::kInk,
-                     gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, label, {.on = on});
     }
 }
 
@@ -409,7 +403,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action, c.value);
                     break;
                 }

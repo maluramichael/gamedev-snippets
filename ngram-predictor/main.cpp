@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -460,10 +461,7 @@ void drawChips(App& app) {
     SDL_Renderer* r = app.renderer;
     for (const Label& l : app.labels) app.hud.text(r, l.x, l.y, l.text, gd::kMuted);
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c);
-        const bool hover = SDL_PointInRectFloat(&app.mouse, &c.rect);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : (hover ? gd::kTealSoft : gd::kWhite), gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, c.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c), .hot = gd::ui::inside(app.mouse, c.rect)});
     }
     app.hud.text(r, app.describeX, 494.0F, describe(app.mode), gd::kMuted);
 }
@@ -485,7 +483,7 @@ void drawScene(App& app) {
 
 void clickAt(App& app, SDL_FPoint p) {
     for (const Chip& c : app.chips) {
-        if (SDL_PointInRectFloat(&p, &c.rect)) {
+        if (gd::ui::inside(p, c.rect)) {
             apply(app, c.action, c.arg);
             return;
         }

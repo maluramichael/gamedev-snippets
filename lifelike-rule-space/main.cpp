@@ -21,6 +21,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -106,44 +107,44 @@ void placeCentered(App& app, const std::vector<std::pair<int, int>>& cells, int 
 }
 
 void layoutChips(App& app) {
-    auto addChip = [&app](Action action, int arg, std::string label, float x, float y, float w) {
-        app.chips.push_back({action, arg, std::move(label), SDL_FRect{x, y, w, kChipH}});
-    };
-    auto widthOf = [&app](const std::string& s) { return app.hud.width(s, gd::Hud::Style::Bold) + 24.0F; };
+    auto addChip = [&app](Action action, int arg, std::string label, const SDL_FRect& rect) { app.chips.push_back({action, arg, std::move(label), rect}); };
 
     // Digit chips: B0..B8 in the first row, S0..S8 in the second.
     constexpr float kDigitX = 102.0F;
     constexpr float kDigitW = 30.0F;
     constexpr float kDigitPitch = 34.0F;
+    gd::ui::ChipRow birth(kDigitX, kRowY[0], kChipH);
+    gd::ui::ChipRow survive(kDigitX, kRowY[1], kChipH);
     for (int n = 0; n <= 8; ++n) {
         const std::string label = std::to_string(n);
-        addChip(Action::Birth, n, label, kDigitX + kDigitPitch * static_cast<float>(n), kRowY[0], kDigitW);
-        addChip(Action::Survive, n, label, kDigitX + kDigitPitch * static_cast<float>(n), kRowY[1], kDigitW);
+        addChip(Action::Birth, n, label, birth.place(kDigitW));
+        addChip(Action::Survive, n, label, survive.place(kDigitW));
+        birth.gap(kDigitPitch - kDigitW);
+        survive.gap(kDigitPitch - kDigitW);
     }
 
     // Run controls to the right of the digits.
-    float x = 428.0F;
-    auto next = [&](Action action, int arg, const std::string& label, float y) {
-        const float w = widthOf(label);
-        addChip(action, arg, label, x, y, w);
-        x += w + 8.0F;
+    auto next = [&](gd::ui::ChipRow& row, Action action, int arg, const std::string& label) {
+        addChip(action, arg, label, row.add(app.hud, label));
+        row.gap(8.0F);
     };
-    next(Action::Pause, 0, "Space Pause", kRowY[0]);
-    next(Action::Step, 0, "N Step", kRowY[0]);
-    next(Action::Speed, 0, "F Speed 90/s", kRowY[0]);
-    x = 428.0F;
-    next(Action::Soup, 0, "R Soup", kRowY[1]);
-    next(Action::Pentomino, 0, "E Pentomino", kRowY[1]);
-    next(Action::RandomRule, 0, "X Random rule", kRowY[1]);
-    next(Action::Clear, 0, "C Clear", kRowY[1]);
+    gd::ui::ChipRow run(428.0F, kRowY[0], kChipH);
+    next(run, Action::Pause, 0, "Space Pause");
+    next(run, Action::Step, 0, "N Step");
+    next(run, Action::Speed, 0, "F Speed 90/s");
+    run.newRow(kRowY[1]);
+    next(run, Action::Soup, 0, "R Soup");
+    next(run, Action::Pentomino, 0, "E Pentomino");
+    next(run, Action::RandomRule, 0, "X Random rule");
+    next(run, Action::Clear, 0, "C Clear");
 
     // Presets in the third row.
-    x = 24.0F;
+    gd::ui::ChipRow presets(24.0F, kRowY[2], kChipH);
     for (std::size_t i = 0; i < lrs::kPresets.size(); ++i) {
-        next(Action::Preset, static_cast<int>(i), std::to_string(i + 1) + " " + lrs::kPresets[i].name, kRowY[2]);
+        next(presets, Action::Preset, static_cast<int>(i), std::to_string(i + 1) + " " + lrs::kPresets[i].name);
     }
-    x += 16.0F;
-    next(Action::Replicator, 0, "H Replicator", kRowY[2]);
+    presets.gap(16.0F);
+    next(presets, Action::Replicator, 0, "H Replicator");
 }
 
 void apply(App& app, Action action, int arg) {
@@ -334,10 +335,7 @@ void drawScene(App& app) {
     app.hud.text(r, 24.0F, kRowY[1] + 4.0F, "Survive", gd::kMuted, gd::Hud::Style::Bold);
 
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c);
-        const std::string label = chipLabel(app, c);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 4.0F, label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, chipLabel(app, c), {.on = active(app, c)});
     }
     app.hud.text(r, 24.0F, 506.0F, "Chips edit the rule, presets reseed. Drag on the grid: draw, right drag: erase.", gd::kMuted);
 }
@@ -395,7 +393,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button == SDL_BUTTON_LEFT) {
                 bool onChip = false;
                 for (const Chip& c : app.chips) {
-                    if (SDL_PointInRectFloat(&p, &c.rect)) {
+                    if (gd::ui::inside(p, c.rect)) {
                         apply(app, c.action, c.arg);
                         onChip = true;
                         break;

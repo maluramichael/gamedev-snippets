@@ -20,6 +20,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -140,23 +141,21 @@ void setBit(App& app, int bit) {
 }
 
 void layoutChips(App& app) {
-    float x = 40.0F;
+    gd::ui::ChipRow rowA(40.0F, kChipRowA, kChipH);
     for (int i = 0; i < lcg::kKindCount; ++i) {
         const std::string label = std::to_string(i + 1) + " " + kindName(static_cast<lcg::Kind>(i));
-        const float w = app.hud.width(label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({Action::Generator, i, label, SDL_FRect{x, kChipRowA, w, kChipH}});
-        x += w + 6.0F;
+        app.chips.push_back({Action::Generator, i, label, rowA.add(app.hud, label)});
+        rowA.gap(6.0F);
     }
-    x = 40.0F + app.hud.width("ZOOM", gd::Hud::Style::Bold) + 16.0F;
+    gd::ui::ChipRow rowB(40.0F + app.hud.width("ZOOM", gd::Hud::Style::Bold) + 16.0F, kChipRowB, kChipH);
     for (std::size_t i = 0; i < kZooms.size(); ++i) {
         const std::string label = (i == 0 ? std::string("Z ") : std::string()) + std::to_string(kZooms[i]) + "×";
-        const float w = app.hud.width(label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({Action::Zoom, static_cast<int>(i), label, SDL_FRect{x, kChipRowB, w, kChipH}});
-        x += w + 6.0F;
+        app.chips.push_back({Action::Zoom, static_cast<int>(i), label, rowB.add(app.hud, label)});
+        rowB.gap(6.0F);
     }
-    x += 40.0F;
+    rowB.gap(40.0F);
     const std::string label = "R New seed";
-    app.chips.push_back({Action::NewSeed, 0, label, SDL_FRect{x, kChipRowB, app.hud.width(label, gd::Hud::Style::Bold) + 24.0F, kChipH}});
+    app.chips.push_back({Action::NewSeed, 0, label, rowB.add(app.hud, label)});
 }
 
 void apply(App& app, Action action, int arg) {
@@ -300,10 +299,7 @@ void drawScene(App& app) {
 
     app.hud.text(r, 40.0F, kChipRowB + 6.0F, "ZOOM", gd::kMuted, gd::Hud::Style::Bold);
     for (const Chip& c : app.chips) {
-        const bool on = active(app, c);
-        gd::card(r, c.rect.x, c.rect.y, c.rect.w, c.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, c.rect.x + (c.rect.w - app.hud.width(c.label, gd::Hud::Style::Bold)) / 2.0F, c.rect.y + 6.0F, c.label,
-                     on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, c.rect, c.label, {.on = active(app, c)});
     }
     app.hud.text(r, 40.0F, 508.0F, "1-8 generator   left/right: bit   Z: zoom   R: new seed   click a bit to pick it", gd::kMuted);
 }
@@ -347,7 +343,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action, c.arg);
                     return SDL_APP_CONTINUE;
                 }

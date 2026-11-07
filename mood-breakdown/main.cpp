@@ -20,6 +20,7 @@
 
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -111,13 +112,9 @@ void layoutChips(App& app) {
                                     {Action::Speed0, "1 h/s", 2, 8.0F},
                                     {Action::Speed1, "4 h/s", 2, 8.0F},
                                     {Action::Speed2, "16 h/s", 2, 8.0F}}};
-    std::array<float, 3> x{40.0F, 40.0F, kSliderX + kSliderW};
+    std::array<gd::ui::ChipRow, 3> rows{{{40.0F, kChipRows[0], kChipH}, {40.0F, kChipRows[1], kChipH}, {kSliderX + kSliderW, kChipRows[2], kChipH}}};
     for (const Def& d : defs) {
-        float& cx = x[static_cast<std::size_t>(d.row)];
-        cx += d.gapBefore;
-        const float w = app.hud.width(d.label, gd::Hud::Style::Bold) + 24.0F;
-        app.chips.push_back({d.action, d.label, SDL_FRect{cx, kChipRows[static_cast<std::size_t>(d.row)], w, kChipH}});
-        cx += w;
+        app.chips.push_back({d.action, d.label, rows[static_cast<std::size_t>(d.row)].gap(d.gapBefore).add(app.hud, d.label)});
     }
 }
 
@@ -321,9 +318,7 @@ void drawScene(App& app) {
     app.hud.text(r, 656.0F, 420.0F, "dot: saw a break", gd::kMuted);
 
     for (const Chip& ch : app.chips) {
-        const bool on = active(app, ch.action);
-        gd::card(r, ch.rect.x, ch.rect.y, ch.rect.w, ch.rect.h, on ? gd::kTeal : gd::kWhite, gd::kInk);
-        app.hud.text(r, ch.rect.x + (ch.rect.w - app.hud.width(ch.label, gd::Hud::Style::Bold)) / 2.0F, ch.rect.y + 6.0F, ch.label, on ? gd::kWhite : gd::kInk, gd::Hud::Style::Bold);
+        gd::ui::drawChip(r, app.hud, ch.rect, ch.label, {.on = active(app, ch.action)});
     }
 
     // Base mood slider.
@@ -391,7 +386,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button != SDL_BUTTON_LEFT) break;
             const SDL_FPoint p{event->button.x, event->button.y};
             for (const Chip& c : app.chips) {
-                if (SDL_PointInRectFloat(&p, &c.rect)) {
+                if (gd::ui::inside(p, c.rect)) {
                     apply(app, c.action);
                     return SDL_APP_CONTINUE;
                 }

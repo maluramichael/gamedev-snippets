@@ -22,6 +22,7 @@
 #include "circuits.hpp"
 #include "hud.hpp"
 #include "logic.hpp"
+#include "ui.hpp"
 
 namespace {
 
@@ -206,41 +207,37 @@ std::string chipLabel(const App& app, const Chip& c) {
 
 void addChip(App& app, Action action, int arg, float x, float y, float w, float h = kChipH) { app.chips.push_back({action, arg, SDL_FRect{x, y, w, h}}); }
 
-float chipWidth(const App& app, Action action, int arg) {
+/// Places a chip of the given action at the current position of the row, as wide as its label.
+void addRowChip(App& app, gd::ui::ChipRow& row, Action action, int arg) {
     const Chip probe{action, arg, SDL_FRect{}};
-    return app.hud.width(chipLabel(app, probe), gd::Hud::Style::Bold) + 24.0F;
+    app.chips.push_back({action, arg, row.add(app.hud, chipLabel(app, probe))});
 }
 
 void layoutChips(App& app) {
     // Row 1: the presets and Clear.
-    float x = 24.0F;
-    const float y1 = 444.0F;
+    gd::ui::ChipRow row1(24.0F, 444.0F, kChipH);
     for (std::size_t i = 0; i < presets().size(); ++i) {
-        const float w = chipWidth(app, Action::Preset, static_cast<int>(i));
-        addChip(app, Action::Preset, static_cast<int>(i), x, y1, w);
-        x += w + 8.0F;
+        addRowChip(app, row1, Action::Preset, static_cast<int>(i));
+        row1.gap(8.0F);
     }
-    x += 16.0F;
-    addChip(app, Action::Clear, 0, x, y1, chipWidth(app, Action::Clear, 0));
+    row1.gap(16.0F);
+    addRowChip(app, row1, Action::Clear, 0);
 
     // Row 2: run controls, speed, brushes.
-    x = 24.0F;
-    const float y2 = 486.0F;
+    gd::ui::ChipRow row2(24.0F, 486.0F, kChipH);
     const float runW = app.hud.width("Space Pause", gd::Hud::Style::Bold) + 24.0F;
-    addChip(app, Action::RunPause, 0, x, y2, runW);
-    x += runW + 8.0F;
-    addChip(app, Action::Step, 0, x, y2, chipWidth(app, Action::Step, 0));
-    x += chipWidth(app, Action::Step, 0) + 24.0F;
+    app.chips.push_back({Action::RunPause, 0, row2.place(runW)});
+    row2.gap(8.0F);
+    addRowChip(app, row2, Action::Step, 0);
+    row2.gap(24.0F);
     for (int i = 0; i < static_cast<int>(kSpeeds.size()); ++i) {
-        const float w = chipWidth(app, Action::Speed, i);
-        addChip(app, Action::Speed, i, x, y2, w);
-        x += w + 8.0F;
+        addRowChip(app, row2, Action::Speed, i);
+        row2.gap(8.0F);
     }
-    x += 16.0F;
+    row2.gap(16.0F);
     for (const ww::Cell c : {ww::Cell::Wire, ww::Cell::Head, ww::Cell::Empty}) {
-        const float w = chipWidth(app, Action::Tool, static_cast<int>(c));
-        addChip(app, Action::Tool, static_cast<int>(c), x, y2, w);
-        x += w + 8.0F;
+        addRowChip(app, row2, Action::Tool, static_cast<int>(c));
+        row2.gap(8.0F);
     }
 
     // The rule chips stack in the side panel.
@@ -518,7 +515,7 @@ SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
             if (event->button.button == SDL_BUTTON_LEFT) {
                 bool onChip = false;
                 for (const Chip& c : app.chips) {
-                    if (SDL_PointInRectFloat(&p, &c.rect)) {
+                    if (gd::ui::inside(p, c.rect)) {
                         apply(app, c.action, c.arg);
                         onChip = true;
                         break;
