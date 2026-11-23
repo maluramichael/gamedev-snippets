@@ -37,7 +37,7 @@ while read -r old new ref; do
     sh scripts/fetch-pyodide.sh build/web/_shared/pyodide
 
     mkdir -p build/web/_shared
-    cp site/index.js site/bar.js site/gallery.js site/categories.js site/site.css site/reindex.sh build/web/_shared/
+    cp site/index.js site/bar.js site/gallery.js site/categories.js site/site.css site/reindex.sh site/favicon.ico build/web/_shared/
     cp -r site/fonts build/web/_shared/fonts
     cp site/index.html build/web/index.html
 

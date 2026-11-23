@@ -6,7 +6,7 @@ set -eu
 PORT=${1:-8180}
 OUT=build/all
 mkdir -p "$OUT/_shared"
-cp site/index.js site/bar.js site/gallery.js site/categories.js site/site.css "$OUT/_shared/"
+cp site/index.js site/bar.js site/gallery.js site/categories.js site/site.css site/favicon.ico "$OUT/_shared/"
 cp -r site/fonts "$OUT/_shared/"
 cp site/index.html "$OUT/index.html"
 for dir in */; do
