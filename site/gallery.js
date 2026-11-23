@@ -21,7 +21,6 @@ function card(demo) {
 
   const shot = document.createElement("div");
   shot.className = "shot";
-  shot.style.backgroundImage = `url("/${demo.name}/cover.webp")`;
   const img = document.createElement("img");
   img.loading = "lazy";
   img.alt = "";
