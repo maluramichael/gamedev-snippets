@@ -3,6 +3,7 @@
 <!-- links:start -->
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=gamedev-snippets)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=gamedev-snippets)
+[![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=gamedev-snippets)
 <!-- links:end -->
 
 Small, self-contained game development demos in C++20 with SDL3. Every folder is one topic, one
@@ -97,6 +98,8 @@ Every demo runs on <https://demos.malura.de>, where the gallery can be filtered 
 See [docs/adding-a-demo.md](docs/adding-a-demo.md): one folder with a `demo.json`, CMake finds it by itself. Every
 demo accepts `--frames N` and exits with code 0 after N frames, so `ctest` can run it headless. The logic of a demo
 lives in a header without SDL and has its own test.
+
+Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=gamedev-snippets).
 
 ## License
 
